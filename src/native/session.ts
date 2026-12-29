@@ -2,7 +2,7 @@ import { SecureStorage } from '@aparajita/capacitor-secure-storage'
 import { isNativeApp } from './platform'
 
 // The browser keeps its HttpOnly cookie. The phone app keeps the session token
-// encrypted by the operating system (Android Keystore), never in Web Storage.
+// encrypted by the operating system (Android Keystore, iPhone Keychain), never in Web Storage.
 const TOKEN_KEY = 'daytrail-session'
 let cachedToken: Promise<string | null> | undefined
 

@@ -1,0 +1,52 @@
+# Builds an UNSIGNED .ipa. Sign and install it over a cable with Sideloadly and a free Apple ID.
+# It runs when the app changes on main, or by hand: GitHub > Actions > iOS unsigned IPA > Run workflow.
+# The file is under Artifacts of the finished run.
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'public/**', 'index.html', 'ios/**', 'package*.json', 'capacitor.config.ts', '.env.app', '.github/workflows/ios-unsigned-ipa.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run app:sync:ios
+      - run: xcodebuild -version
+      - name: Archive without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/DayTrail.xcarchive" archive \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Package the IPA
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir Payload
+          cp -R DayTrail.xcarchive/Products/Applications/App.app Payload/
+          grep -rq "daytrail-preview.onrender.com" Payload/App.app/public/assets
+          zip -qry DayTrail-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayTrail-unsigned-ipa
+          path: ${{ runner.temp }}/DayTrail-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

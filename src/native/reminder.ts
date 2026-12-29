@@ -1,5 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications'
-import { isNativeApp } from './platform'
+import { hasNotificationChannels, isNativeApp } from './platform'
 
 const REMINDER_ID = 1
 const CHANNEL_ID = 'daily-journal'
@@ -30,7 +30,7 @@ export async function setReminder(hour: number | null) {
   }
   const { display } = await LocalNotifications.requestPermissions()
   if (display !== 'granted') return false
-  await LocalNotifications.createChannel({ id: CHANNEL_ID, importance: 4, name: 'Nhắc viết nhật ký' })
+  if (hasNotificationChannels) await LocalNotifications.createChannel({ id: CHANNEL_ID, importance: 4, name: 'Nhắc viết nhật ký' })
   // The fixed id replaces the previous schedule. The text stays generic because it shows on the lock screen.
   await LocalNotifications.schedule({
     notifications: [{

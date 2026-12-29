@@ -50,13 +50,37 @@ cd android
 
 File cài nằm tại `android\app\build\outputs\apk\debug\app-debug.apk`. Lần đầu Gradle tự tải JDK 21 và Android SDK 36.
 
-Địa chỉ backend được ghi cứng vào app lúc build theo `VITE_API_BASE_URL`. Bản thử dùng `http://localhost:4000`, nên điện thoại phải cắm cáp (bật USB debugging) hoặc là máy ảo, backend phải đang chạy, và cần nối cổng sau mỗi lần cắm:
+Địa chỉ backend được ghi cứng vào app lúc build. `npm run app:sync` lấy địa chỉ online trong `.env.app`, nên app chạy được ở mọi nơi có mạng. Đổi giao diện hoặc đổi địa chỉ thì phải build và cài lại app.
+
+Render gói miễn phí ngủ sau 15 phút không ai dùng. App tự gọi backend dậy và hiện thông báo chờ, thường khoảng một phút.
+
+Để thử với backend trên máy, dùng `npm run app:sync:local` (lấy `VITE_API_BASE_URL` trong `.env`), cắm cáp hoặc mở máy ảo, rồi nối cổng sau mỗi lần cắm:
 
 ```powershell
 adb reverse tcp:4000 tcp:4000
 ```
 
-Để dùng app khi rời máy tính, backend phải được deploy qua HTTPS rồi build lại với địa chỉ đó. Bản phát hành chỉ cho phép HTTPS và cần khóa ký riêng, hiện chưa tạo. Chưa có bản iPhone.
+Bản phát hành cần khóa ký riêng, hiện chưa tạo.
+
+## App iPhone
+
+Bản iPhone nằm trong thư mục `ios` và dùng chung giao diện. Build cần máy Mac, nên GitHub Actions build giúp ra file `.ipa` chưa ký; bạn ký bằng Apple ID miễn phí qua **Sideloadly** trên Windows. Bản iPhone chưa được thử trên máy thật.
+
+**Lấy file `.ipa`**
+
+1. Mở repo `daytrail-web` trên GitHub, đăng nhập, chọn **Actions**, rồi **iOS unsigned IPA**.
+2. Mở lần chạy mới nhất có dấu tích xanh. Mỗi lần giao diện trên `main` thay đổi, GitHub tự build; muốn build ngay thì bấm **Run workflow**.
+3. Kéo xuống **Artifacts**, tải `DayTrail-unsigned-ipa` rồi giải nén. File chỉ được giữ 14 ngày.
+
+**Cài lên iPhone**
+
+1. Cài **iTunes** bản tải từ trang Apple (không lấy bản Microsoft Store) và **Sideloadly** từ `https://sideloadly.io`.
+2. Cắm iPhone, mở khóa máy, bấm **Tin cậy**.
+3. Mở Sideloadly, kéo file `.ipa` vào, nhập Apple ID (nên dùng một Apple ID phụ), bấm **Start** và đợi đến khi báo **Done**.
+4. Trên iPhone, vào **Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển**, bật lên và khởi động lại máy. Mục này chỉ hiện sau khi đã cài app.
+5. Vào **Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị**, chọn Apple ID của bạn và bấm **Tin cậy**.
+
+Với Apple ID miễn phí, app hết hạn sau 7 ngày và mỗi Apple ID chỉ có tối đa 3 app tự ký. Khi hết hạn, cắm cáp và cài đè lại bằng cùng Apple ID, không xóa app trước.
 
 ## Kiểm tra source
 

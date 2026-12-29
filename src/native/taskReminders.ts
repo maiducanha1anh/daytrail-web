@@ -2,7 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { addDays, todayKey } from '../features/tasks/date'
 import { taskApi } from '../features/tasks/api'
 import type { Task } from '../features/tasks/types'
-import { isNativeApp } from './platform'
+import { hasNotificationChannels, isNativeApp } from './platform'
 
 const CHANNEL_ID = 'task-start'
 const STORAGE_KEY = 'daytrail-task-reminder-minutes'
@@ -72,7 +72,7 @@ export function syncTaskReminders() {
     await cancelScheduled()
     if (upcoming.length === 0) return
     // Private: a phone set to hide sensitive content does not show the task on its lock screen.
-    await LocalNotifications.createChannel({ id: CHANNEL_ID, importance: 4, name: 'Nhắc công việc', visibility: 0 })
+    if (hasNotificationChannels) await LocalNotifications.createChannel({ id: CHANNEL_ID, importance: 4, name: 'Nhắc công việc', visibility: 0 })
     await LocalNotifications.schedule({
       notifications: upcoming.map(({ at, task }, index) => ({
         body: `Bắt đầu lúc ${task.startTime}`,

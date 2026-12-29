@@ -1,5 +1,6 @@
 import { isNativeApp } from './native/platform'
 import { clearSessionToken, saveSessionToken, sessionToken } from './native/session'
+import { serverAnswered, serverAwake } from './native/wake'
 
 export type DayTrailUser = {
   id: string
@@ -46,6 +47,7 @@ const credentials: RequestCredentials = isNativeApp ? 'omit' : 'include'
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}) {
   let response: Response
+  await serverAwake(apiBase)
   try {
     response = await fetch(`${apiBase}${path}`, {
       ...init,
@@ -61,6 +63,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}) {
     throw new ApiError('Không thể kết nối đến máy chủ DayTrail.', undefined, 'network')
   }
 
+  serverAnswered()
   if (response.status === 204) return undefined as T
 
   let body: unknown
@@ -85,6 +88,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}) {
 
 export async function apiBlobRequest(path: string, signal?: AbortSignal) {
   let response: Response
+  await serverAwake(apiBase)
   try {
     response = await fetch(`${apiBase}${path}`, {
       credentials,
@@ -96,6 +100,7 @@ export async function apiBlobRequest(path: string, signal?: AbortSignal) {
     throw new ApiError('Không thể kết nối đến máy chủ DayTrail.', undefined, 'network')
   }
 
+  serverAnswered()
   if (!response.ok) {
     let body: ErrorResponse | undefined
     try {
