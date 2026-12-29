@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { confirmAction } from '../../confirm'
 import type { GuardRegistrar } from '../../navigation'
 import { PrivateImage } from '../media/PrivateImage'
 import { DialogFrame } from '../tasks/DialogFrame'
@@ -62,12 +63,12 @@ function CoverChooser({ from, onChange, onUnauthorized, selected, to }: {
 
   return <fieldset className="memory-cover-picker">
     <legend>Ảnh bìa</legend>
-    <label className={`memory-cover-option is-auto${selected === null ? ' selected' : ''}`}><input type="radio" name="memory-cover" checked={selected === null} onChange={() => onChange(null)} /><span>Tự động chọn từ ảnh nhật ký</span></label>
+    <label className={`memory-cover-option is-auto${selected === null ? ' selected' : ''}`}><input type="radio" name="memory-cover" checked={selected === null} onChange={() => onChange(null)} /><span>Tự động chọn</span></label>
     {loading ? <p className="muted-copy">Đang tải ảnh có thể dùng…</p> : result?.images.length ? <div className="memory-cover-options">{result.images.map(({ date, image }) => <label key={image.id} className={selected === image.id ? 'selected' : ''}>
       <input type="radio" name="memory-cover" checked={selected === image.id} onChange={() => onChange(image.id)} />
       <PrivateImage path={image.thumbnailUrl} alt={image.caption || `Ảnh ngày ${date}`} onUnauthorized={onUnauthorized} showRetry={false} />
       <span>{formatLocalDate(date, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
-    </label>)}</div> : <p className="muted-copy">Khoảng này chưa có ảnh nhật ký.</p>}
+    </label>)}</div> : <p className="muted-copy">Khoảng này chưa có ảnh.</p>}
     {result && result.pagination.page < result.pagination.pages && <button className="secondary-button compact" type="button" disabled={loadingMore} onClick={() => void load(result.pagination.page + 1)}>{loadingMore ? 'Đang tải…' : 'Xem thêm ảnh'}</button>}
     {error && <p className="form-message error" role="alert">{error}</p>}
   </fieldset>
@@ -75,7 +76,8 @@ function CoverChooser({ from, onChange, onUnauthorized, selected, to }: {
 
 function useUnsavedGuard(dirty: boolean, registerNavigationGuard: GuardRegistrar) {
   const requestClose = useCallback((next: () => void) => {
-    if (!dirty || window.confirm('Bỏ thay đổi chưa lưu?')) next()
+    if (!dirty) next()
+    else void confirmAction('Bỏ thay đổi chưa lưu?', 'Bỏ thay đổi').then((confirmed) => { if (confirmed) next() })
   }, [dirty])
   useEffect(() => registerNavigationGuard(requestClose), [registerNavigationGuard, requestClose])
   useEffect(() => {

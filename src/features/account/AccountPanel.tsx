@@ -95,7 +95,7 @@ export function AccountPanel({ blocked, onCredentialsChanged, user }: {
       <h3>Đổi mật khẩu</h3>
       <PasswordField id="current-password" label="Mật khẩu hiện tại" autoComplete="current-password" value={currentPassword} onChange={setCurrentPassword} />
       <PasswordField id="new-password" label="Mật khẩu mới" autoComplete="new-password" value={newPassword} onChange={setNewPassword} />
-      <p className="password-hint">Ít nhất 12 ký tự và không quá 72 byte UTF-8. Đổi thành công sẽ đăng xuất mọi thiết bị.</p>
+      <p className="password-hint">Ít nhất 12 ký tự. Đổi thành công sẽ đăng xuất mọi thiết bị.</p>
       <PasswordField id="new-password-confirmation" label="Xác nhận mật khẩu mới" autoComplete="new-password" value={confirmation} onChange={setConfirmation} />
       {blocked && <p className="profile-account-warning">Hãy lưu hoặc bỏ thay đổi hồ sơ/ảnh trước khi đổi mật khẩu.</p>}
       <button className="primary-button compact" type="submit" disabled={changing || blocked}>{changing ? 'Đang đổi…' : 'Đổi mật khẩu'}</button>

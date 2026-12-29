@@ -1,14 +1,16 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { confirmAction } from '../../confirm'
+import { takePhoto } from '../../native/camera'
+import { isNativeApp } from '../../native/platform'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { mediaApi } from './api'
+import { fileLabel, validationMessage } from './files'
 import { PrivateImage } from './PrivateImage'
 import type { MediaAsset, MediaOwner, PendingUpload } from './types'
 
 const MAX_IMAGES = 12
-const MAX_FILE_BYTES = 8 * 1024 * 1024
 const MAX_CAPTION_LENGTH = 500
-const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 export type MediaManagerHandle = {
   reload: () => void
@@ -36,23 +38,9 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback
 }
 
-function fileLabel(file: File) {
-  return file.name || 'Ảnh đã chọn'
-}
-
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KiB`
   return `${(bytes / (1024 * 1024)).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MiB`
-}
-
-function validationMessage(file: File) {
-  const extension = file.name.split('.').pop()?.toLowerCase()
-  if (file.type === 'image/heic' || file.type === 'image/heif' || extension === 'heic' || extension === 'heif') {
-    return `${fileLabel(file)}: chưa hỗ trợ HEIC/HEIF. Hãy chọn JPEG, PNG hoặc WebP.`
-  }
-  if (!ACCEPTED_TYPES.has(file.type)) return `${fileLabel(file)}: định dạng chưa hỗ trợ. Hãy chọn JPEG, PNG hoặc WebP.`
-  if (file.size > MAX_FILE_BYTES) return `${fileLabel(file)}: lớn hơn giới hạn 8 MiB.`
-  return undefined
 }
 
 export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(function MediaManager({
@@ -88,7 +76,7 @@ export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(fu
   const startingRef = useRef(new Set<string>())
   const uploadWaitersRef = useRef<Array<(success: boolean) => void>>([])
   const requestIdRef = useRef(0)
-  const ownerIdentity = owner.type === 'task' ? `task:${owner.taskId}` : `journal:${owner.date}`
+  const ownerIdentity = owner.type === 'task' ? `task:${owner.taskId}` : `${owner.type}:${owner.date}`
 
   useEffect(() => {
     ownerRef.current = owner
@@ -226,12 +214,12 @@ export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(fu
     uploads.filter((upload) => upload.state === 'queued' && !startingRef.current.has(upload.clientUploadId)).slice(0, slots).forEach((upload) => void runUpload(upload.clientUploadId))
   }, [activeUploads, runUpload, uploads])
 
-  function chooseFiles(fileList: FileList | null) {
-    if (!fileList || disabled) return
+  function chooseFiles(files: File[]) {
+    if (files.length === 0 || disabled) return
     setSelectionError('')
     setNotice('')
     const errors: string[] = []
-    const valid = Array.from(fileList).filter((file) => {
+    const valid = files.filter((file) => {
       const message = validationMessage(file)
       if (message) errors.push(message)
       return !message
@@ -244,6 +232,15 @@ export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(fu
     replaceUploads((current) => [...current, ...next])
     if (errors.length > 0) setSelectionError(errors.join(' '))
     if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  async function capturePhoto() {
+    try {
+      const photo = await takePhoto()
+      if (photo) chooseFiles([photo])
+    } catch {
+      setSelectionError('Chưa mở được máy ảnh. Hãy kiểm tra quyền máy ảnh của DayTrail rồi thử lại.')
+    }
   }
 
   function retryUpload(clientUploadId: string) {
@@ -294,7 +291,7 @@ export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(fu
   async function deleteImage() {
     const image = viewerImage
     if (!image || deleting || captionSaving) return
-    if (!window.confirm('Xóa ảnh này? Thao tác sẽ xóa cả ảnh đầy đủ và thumbnail.')) return
+    if (!await confirmAction('Xóa ảnh này? Thao tác này không thể hoàn tác.', 'Xóa')) return
     const controller = new AbortController()
     mutationControllerRef.current = controller
     setDeleting(true)
@@ -363,7 +360,7 @@ export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(fu
 
   return <section className="detail-section media-manager" aria-labelledby={`media-title-${ownerIdentity.replace(':', '-')}`}>
     <div className="media-heading"><h3 id={`media-title-${ownerIdentity.replace(':', '-')}`}>Ảnh</h3><span className="count-badge">{images.length}/{MAX_IMAGES}</span></div>
-    <div className="media-toolbar"><label className={`secondary-button media-picker${disabled || remaining === 0 ? ' is-disabled' : ''}`}><span>+ Thêm ảnh</span><input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple disabled={disabled || remaining === 0} onChange={(event) => chooseFiles(event.target.files)} /></label>{remaining === 0 && <span>Đã đủ {MAX_IMAGES} ảnh</span>}</div>
+    <div className="media-toolbar">{isNativeApp ? <button className="primary-button compact" type="button" disabled={disabled || remaining === 0} onClick={() => void capturePhoto()}>Chụp ảnh</button> : <label className={`primary-button compact media-picker media-capture${disabled || remaining === 0 ? ' is-disabled' : ''}`}><span>Chụp ảnh</span><input type="file" accept="image/jpeg" capture="environment" disabled={disabled || remaining === 0} onChange={(event) => { chooseFiles(Array.from(event.target.files ?? [])); event.target.value = '' }} /></label>}<label className={`secondary-button media-picker${disabled || remaining === 0 ? ' is-disabled' : ''}`}><span>+ Thêm ảnh</span><input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple disabled={disabled || remaining === 0} onChange={(event) => chooseFiles(Array.from(event.target.files ?? []))} /></label>{remaining === 0 && <span>Đã đủ {MAX_IMAGES} ảnh</span>}</div>
     {selectionError && <p className="form-message error" role="alert">{selectionError}</p>}
     {notice && <p className="form-message success" role="status">{notice}</p>}
     {loadError && <div className="load-error compact-error" role="alert"><p>{loadError}</p><button className="secondary-button" type="button" onClick={() => void refreshAfterConflict()}>Tải lại</button></div>}

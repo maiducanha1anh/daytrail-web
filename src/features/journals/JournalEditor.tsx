@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { confirmAction } from '../../confirm'
+import { isNativeApp } from '../../native/platform'
 import type { GuardRegistrar } from '../../navigation'
 import { MediaManager, type MediaManagerHandle } from '../media/MediaManager'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate } from '../tasks/date'
+import { useResume } from '../../useResume'
 import { journalApi } from './api'
 import type { Journal } from './types'
 
 const CONTENT_MAX_LENGTH = 20_000
+const STALE_AFTER_MS = 5 * 60_000
 
 type BusyState = 'saving' | 'deleting'
 type ConflictState = {
@@ -19,7 +23,7 @@ type ConflictState = {
 
 function journalErrorMessage(error: unknown, action: 'load' | 'save' | 'delete') {
   if (error instanceof ApiError) {
-    if (error.status === 503) return 'Cơ sở dữ liệu đang gián đoạn. Bản nháp vẫn được giữ; hãy thử lại sau.'
+    if (error.status === 503) return 'DayTrail đang tạm gián đoạn. Bản nháp vẫn được giữ; hãy thử lại sau.'
     if (error.kind === 'network') return 'Không thể kết nối đến máy chủ. Bản nháp vẫn được giữ; hãy kiểm tra kết nối rồi thử lại.'
     if ((error.status ?? 0) >= 500) return 'Máy chủ đang gặp lỗi. Bản nháp vẫn được giữ; hãy thử lại sau.'
     return error.message
@@ -97,6 +101,11 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
       conflictControllerRef.current?.abort()
     }
   }, [loadJournal])
+
+  // Pick up edits made on another device, but never while something here is unsaved or in progress.
+  useResume((hiddenMs) => {
+    if (hiddenMs > STALE_AFTER_MS && !dirty && !busy && !mediaBusy && !conflict && !pendingAction) void loadJournal()
+  })
 
   useEffect(() => {
     if (!dirty) return
@@ -205,7 +214,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   const deleteCurrentJournal = useCallback(async () => {
     const current = journalRef.current
     if (!current || busy) return
-    if (!window.confirm(`Xóa nhật ký ngày ${formatLocalDate(date)}? Thao tác này không thể hoàn tác.`)) return
+    if (!await confirmAction(`Xóa nhật ký ngày ${formatLocalDate(date)}? Thao tác này không thể hoàn tác.`, 'Xóa')) return
     mutationControllerRef.current?.abort()
     const controller = new AbortController()
     mutationControllerRef.current = controller
@@ -281,9 +290,9 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     }
   }, [date, onUnauthorized, replaceJournal])
 
-  function useLatestVersion() {
+  async function useLatestVersion() {
     if (!conflict?.latestLoaded) return
-    if (!window.confirm('Dùng bản mới nhất sẽ bỏ bản nháp đang viết. Bạn có chắc chắn?')) return
+    if (!await confirmAction('Dùng bản mới nhất sẽ bỏ bản nháp đang viết. Bạn có chắc chắn?', 'Bỏ bản nháp')) return
     setDraft(conflict.latest?.content ?? '')
     setConflict(undefined)
     setError('')
@@ -353,7 +362,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     {pendingAction && <DialogFrame labelledBy="journal-unsaved-title" onClose={() => setPendingAction(undefined)}>
       <h2 id="journal-unsaved-title">Nhật ký chưa được lưu</h2>
       <p>Bạn có thay đổi chưa lưu cho ngày {formatLocalDate(date)}. Bạn muốn làm gì trước khi tiếp tục?</p>
-      <p className="field-help">Khi đóng hoặc tải lại trang, trình duyệt chỉ có thể hiện cảnh báo chung và không cho tùy chỉnh nội dung.</p>
+      {!isNativeApp && <p className="field-help">Khi đóng hoặc tải lại trang, trình duyệt chỉ có thể hiện cảnh báo chung và không cho tùy chỉnh nội dung.</p>}
       <div className="dialog-actions stacked-mobile">
         <button className="primary-button" type="button" disabled={Boolean(busy) || Boolean(conflict)} onClick={() => void saveThenContinue()}>{busy === 'saving' ? 'Đang lưu…' : 'Lưu và tiếp tục'}</button>
         <button className="secondary-button" type="button" disabled={Boolean(busy)} onClick={discardThenContinue}>Bỏ thay đổi</button>

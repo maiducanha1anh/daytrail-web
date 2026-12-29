@@ -1,20 +1,42 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
 import { JournalEditor } from '../journals/JournalEditor'
 import { TaskCollection } from '../tasks/TaskCollection'
 import { TaskFormDialog, type TaskFormSaveResult } from '../tasks/TaskFormDialog'
 import { formatLocalDate, todayKey } from '../tasks/date'
 import { useTaskDay } from '../tasks/useTaskDay'
+import { useResume } from '../../useResume'
 
-export function TodayPage({ onOpenCalendar, onUnauthorized, registerNavigationGuard }: {
+export function TodayPage({ onOpenCalendar, onUnauthorized, registerNavigationGuard, requestNavigation }: {
   onOpenCalendar: () => void
   onUnauthorized: () => void
   registerNavigationGuard: GuardRegistrar
+  requestNavigation: (next: () => void) => void
 }) {
-  const date = todayKey()
+  const [date, setDate] = useState(todayKey)
   const taskDay = useTaskDay(date, onUnauthorized)
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState<string>()
+
+  // After midnight, move to the new day through the guards so an unsaved draft is never dropped.
+  // Each new day asks once: choosing to keep writing leaves yesterday's page open.
+  const askedDate = useRef(date)
+  const moveToToday = useCallback((askAgain: boolean) => {
+    const today = todayKey()
+    if (today === date || (today === askedDate.current && !askAgain)) return
+    // Wait for an open form or question to finish first.
+    if (document.visibilityState === 'hidden' || document.querySelector('[role="dialog"]')) return
+    askedDate.current = today
+    requestNavigation(() => setDate(today))
+  }, [date, requestNavigation])
+  useEffect(() => {
+    const timer = window.setInterval(() => moveToToday(false), 30_000)
+    return () => window.clearInterval(timer)
+  }, [moveToToday])
+  useResume(() => {
+    if (todayKey() === date) void taskDay.refresh()
+    else moveToToday(true)
+  })
 
   function created(result: TaskFormSaveResult) {
     setNotice(result.message)

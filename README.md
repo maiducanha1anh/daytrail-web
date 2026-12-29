@@ -35,6 +35,29 @@ Mở `http://localhost:5173`. `VITE_API_BASE_URL` mặc định là `http://loca
 
 Nếu frontend báo mất kết nối, mở `http://localhost:4000/api/health` và `http://localhost:4000/api/ready`. Header chỉ hiện **Dữ liệu sẵn sàng** khi cả API và MongoDB đều hoạt động; **Dữ liệu gián đoạn** nghĩa API còn chạy nhưng `/ready` đang 503. Nếu một endpoint không trả HTTP 200, xử lý backend theo `C:\daytrail-api\docs\OPERATIONS.md` trước.
 
+## App Android
+
+App dùng lại toàn bộ giao diện web, đóng gói bằng Capacitor trong thư mục `android`. App có nút chụp ở chính giữa thanh dưới để lưu **Khoảnh khắc** trong ngày, nút **Chụp ảnh** trong nhật ký và công việc, **Nhắc công việc** và **Nhắc viết nhật ký** trong **Góc của mình**, thanh chuyển mục ở đáy màn hình, ô tích xong công việc ngay trong danh sách, và giữ phiên đăng nhập trong kho khóa của Android (backend trả token riêng cho app, trình duyệt vẫn dùng cookie `HttpOnly`).
+
+Cần Android Studio. Đóng gói bản thử:
+
+```powershell
+npm run app:sync
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+cd android
+.\gradlew.bat assembleDebug
+```
+
+File cài nằm tại `android\app\build\outputs\apk\debug\app-debug.apk`. Lần đầu Gradle tự tải JDK 21 và Android SDK 36.
+
+Địa chỉ backend được ghi cứng vào app lúc build theo `VITE_API_BASE_URL`. Bản thử dùng `http://localhost:4000`, nên điện thoại phải cắm cáp (bật USB debugging) hoặc là máy ảo, backend phải đang chạy, và cần nối cổng sau mỗi lần cắm:
+
+```powershell
+adb reverse tcp:4000 tcp:4000
+```
+
+Để dùng app khi rời máy tính, backend phải được deploy qua HTTPS rồi build lại với địa chỉ đó. Bản phát hành chỉ cho phép HTTPS và cần khóa ký riêng, hiện chưa tạo. Chưa có bản iPhone.
+
 ## Kiểm tra source
 
 Trong PowerShell tại `C:\daytrail-web`, chạy:

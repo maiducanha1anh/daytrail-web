@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { confirmAction } from '../../confirm'
 import { MediaManager, type MediaManagerHandle } from '../media/MediaManager'
 import type { GuardRegistrar } from '../../navigation'
 import { taskApi } from './api'
@@ -12,8 +13,11 @@ const priorityLabel = { low: 'Thấp', normal: 'Bình thường', high: 'Cao' } 
 const frequencyLabel = { daily: 'Hằng ngày', weekly: 'Hằng tuần', monthly: 'Hằng tháng' } as const
 const weekdayLabel = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật']
 
-export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUnauthorized, registerNavigationGuard, task }: {
+export function TaskDetailDialog({ onClose, onDeleted, onEdit, onMove, onSeriesChanged, onTaskChanged, onUnauthorized, registerNavigationGuard, task }: {
   onClose: () => void
+  onDeleted: (task: Task) => void
+  onEdit: () => void
+  onMove: () => void
   onSeriesChanged?: (message: string) => void
   onTaskChanged: (task: Task) => void
   onUnauthorized: () => void
@@ -121,7 +125,7 @@ export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUn
     controllerRef.current = controller
     try {
       await saveNote(controller.signal)
-      if (!controller.signal.aborted) setNotice('Đã lưu note.')
+      if (!controller.signal.aborted) setNotice('Đã lưu ghi chú.')
     } catch (saveError: unknown) {
       if (!controller.signal.aborted) handleFailure(saveError)
     } finally {
@@ -146,7 +150,26 @@ export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUn
       accept(result.task)
       setNotice(completed ? 'Đã đánh dấu hoàn thành.' : 'Đã chuyển về chưa làm.')
     } catch (completionError: unknown) {
-      if (!controller.signal.aborted) handleFailure(completionError, noteWasSaved ? 'Note đã được lưu, nhưng chưa thể cập nhật trạng thái. Hãy thử lại.' : undefined)
+      if (!controller.signal.aborted) handleFailure(completionError, noteWasSaved ? 'Ghi chú đã được lưu, nhưng chưa thể cập nhật trạng thái. Hãy thử lại.' : undefined)
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (busy || stopping) return
+    const scope = currentTask.recurrence ? 'Xóa lần này' : 'Xóa công việc'
+    if (!await confirmAction(`${scope} “${currentTask.name}”? Thao tác này không thể hoàn tác.`, 'Xóa')) return
+    setBusy(true)
+    setError(undefined)
+    setNotice(undefined)
+    const controller = new AbortController()
+    controllerRef.current = controller
+    try {
+      await taskApi.delete(currentTask.id, controller.signal)
+      if (!controller.signal.aborted) onDeleted(currentTask)
+    } catch (deleteError: unknown) {
+      if (!controller.signal.aborted) handleFailure(deleteError)
     } finally {
       if (!controller.signal.aborted) setBusy(false)
     }
@@ -234,10 +257,17 @@ export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUn
       <div><dt>Ưu tiên</dt><dd>{priorityLabel[currentTask.priority]}</dd></div>
       <div><dt>Nhóm</dt><dd>{currentTask.group ?? 'Chưa đặt'}</dd></div>
     </dl>
+    <div className="task-actions" aria-label="Thao tác với công việc">
+      <button type="button" onClick={() => requestAction(onEdit)} disabled={busy || stopping}>{currentTask.recurrence ? 'Sửa lần này' : 'Sửa'}</button>
+      <button type="button" onClick={() => requestAction(onMove)} disabled={busy || stopping}>{currentTask.recurrence ? 'Chuyển lần này' : 'Chuyển ngày'}</button>
+      <button className="danger-link" type="button" onClick={() => void handleDelete()} disabled={busy || stopping}>{currentTask.recurrence ? 'Xóa lần này' : 'Xóa'}</button>
+    </div>
+    {error && <div className="form-message error" role="alert">{error}</div>}
+    {notice && <div className="form-message success" role="status">{notice}</div>}
 
     <section className="detail-section"><h3>Mô tả kế hoạch</h3><p>{currentTask.description ?? 'Không có mô tả.'}</p></section>
     {currentTask.recurrence && <section className="detail-section recurrence-detail" aria-labelledby="recurrence-detail-title">
-      <div className="recurrence-detail-heading"><div><h3 id="recurrence-detail-title">Chuỗi lặp</h3><p>Thao tác sửa, note, hoàn thành, chuyển ngày hoặc xóa chỉ áp dụng lần này.</p></div><span className="repeat-badge">↻ {frequencyLabel[currentTask.recurrence.frequency]}</span></div>
+      <div className="recurrence-detail-heading"><div><h3 id="recurrence-detail-title">Chuỗi lặp</h3><p>Thao tác sửa, ghi chú, hoàn thành, chuyển ngày hoặc xóa chỉ áp dụng lần này.</p></div><span className="repeat-badge">↻ {frequencyLabel[currentTask.recurrence.frequency]}</span></div>
       {seriesLoading ? <div className="loading-inline" aria-live="polite">Đang tải thông tin chuỗi…</div> : seriesError ? <div className="load-error compact-error" role="alert"><p>{seriesError}</p><button className="secondary-button" type="button" onClick={loadSeries}>Thử lại</button></div> : series && <>
         <dl className="series-facts">
           <div><dt>Quy tắc</dt><dd>{series.frequency === 'weekly' ? `${frequencyLabel.weekly}: ${series.weekdays.map((day) => weekdayLabel[day - 1]).join(', ')}` : series.frequency === 'monthly' ? `${frequencyLabel.monthly}, ngày ${Number(series.startDate.slice(8, 10))}` : frequencyLabel.daily}</dd></div>
@@ -250,21 +280,18 @@ export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUn
       </>}
     </section>}
     <section className="detail-section">
-      <div className="note-heading"><div><h3>Note công việc</h3><p>Note tách biệt với mô tả kế hoạch.</p></div>{dirty && <span className="unsaved-badge">Chưa lưu</span>}</div>
-      <textarea aria-label="Note công việc" value={note} onChange={(event) => setNote(event.target.value)} maxLength={5_000} rows={7} disabled={busy || stopping} />
-      <div className="note-meta"><span>{note.length}/5.000 ký tự</span><button className="secondary-button" type="button" onClick={handleSaveNote} disabled={busy || stopping || !dirty}>{busy ? 'Đang xử lý…' : 'Lưu note'}</button></div>
+      <div className="note-heading"><div><h3>Ghi chú</h3><p>Viết thêm trong lúc làm hoặc sau khi làm xong.</p></div>{dirty && <span className="unsaved-badge">Chưa lưu</span>}</div>
+      <textarea aria-label="Ghi chú" value={note} onChange={(event) => setNote(event.target.value)} maxLength={5_000} rows={7} disabled={busy || stopping} />
+      <div className="note-meta"><span>{note.length}/5.000 ký tự</span><button className="secondary-button" type="button" onClick={handleSaveNote} disabled={busy || stopping || !dirty}>{busy ? 'Đang xử lý…' : 'Lưu ghi chú'}</button></div>
     </section>
 
     <MediaManager ref={mediaRef} owner={{ type: 'task', taskId: currentTask.id }} onUnauthorized={onUnauthorized} disabled={stopping} />
-
-    {error && <div className="form-message error" role="alert">{error}</div>}
-    {notice && <div className="form-message success" role="status">{notice}</div>}
 
     <label className="completion-control">
       <input type="checkbox" checked={currentTask.completed} onChange={(event) => void handleCompletion(event.target.checked)} disabled={busy || stopping} />
       <span>{currentTask.completed ? 'Công việc đã hoàn thành' : 'Đánh dấu công việc là hoàn thành'}</span>
     </label>
-    <p className="field-help">Nếu note chưa lưu, DayTrail sẽ lưu note trước rồi mới cập nhật trạng thái.</p>
+    <p className="field-help">Ghi chú chưa lưu sẽ được lưu cùng lúc.</p>
 
     {stopOpen && series && <div className="stop-series-prompt" role="alertdialog" aria-labelledby="stop-series-title">
       <h3 id="stop-series-title">Dừng chuỗi lặp</h3>
@@ -273,7 +300,7 @@ export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUn
       <div className="field">
         <label htmlFor="stop-series-date">Dừng từ ngày</label>
         <input id="stop-series-date" type="date" min={series.startDate} max={series.endDate} value={stopDate} onChange={(event) => setStopDate(event.target.value)} aria-invalid={Boolean(stopError)} disabled={stopping} />
-        <span className="field-help">Mặc định là hôm nay theo ngày địa phương. Ngày phải nằm trong khoảng của chuỗi.</span>
+        <span className="field-help">Mặc định là hôm nay. Ngày phải nằm trong khoảng của chuỗi.</span>
       </div>
       {stopError && <div className="form-message error" role="alert">{stopError}</div>}
       <div className="dialog-actions">
@@ -283,8 +310,8 @@ export function TaskDetailDialog({ onClose, onSeriesChanged, onTaskChanged, onUn
     </div>}
 
     {pendingAction && <div className="unsaved-prompt" role="alertdialog" aria-labelledby="unsaved-title">
-      <h3 id="unsaved-title">Note chưa được lưu</h3>
-      <p>Bạn muốn lưu note trước khi rời khỏi chi tiết?</p>
+      <h3 id="unsaved-title">Ghi chú chưa được lưu</h3>
+      <p>Bạn muốn lưu ghi chú trước khi rời khỏi chi tiết?</p>
       <div className="dialog-actions three-actions">
         <button className="primary-button compact" type="button" onClick={() => void saveThenContinue()} disabled={busy}>Lưu và tiếp tục</button>
         <button className="danger-button" type="button" onClick={discardThenContinue} disabled={busy}>Bỏ thay đổi</button>

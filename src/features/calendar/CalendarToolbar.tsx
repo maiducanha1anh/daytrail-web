@@ -7,8 +7,7 @@ const views: { label: string; value: CalendarView }[] = [
   { label: 'Ngày', value: 'day' },
 ]
 
-export function CalendarToolbar({ onCreate, onNext, onPrevious, onToday, onViewChange, title, view }: {
-  onCreate: () => void
+export function CalendarToolbar({ onNext, onPrevious, onToday, onViewChange, title, view }: {
   onNext: () => void
   onPrevious: () => void
   onToday: () => void
@@ -27,7 +26,6 @@ export function CalendarToolbar({ onCreate, onNext, onPrevious, onToday, onViewC
     </div>
     <div className="calendar-control-actions">
       <button className="secondary-button" type="button" onClick={onToday}>Hôm nay</button>
-      <button className="primary-button compact" type="button" onClick={onCreate}>+ Tạo công việc</button>
     </div>
   </section>
 }

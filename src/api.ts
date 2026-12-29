@@ -1,3 +1,6 @@
+import { isNativeApp } from './native/platform'
+import { clearSessionToken, saveSessionToken, sessionToken } from './native/session'
+
 export type DayTrailUser = {
   id: string
   displayName: string
@@ -10,6 +13,9 @@ export type DayTrailUser = {
 type UserResponse = {
   user: DayTrailUser
 }
+
+// Only returned to the phone app; browsers receive an HttpOnly cookie instead.
+type LoginResponse = UserResponse & { sessionToken?: string }
 
 export type AccountActionResponse = {
   message: string
@@ -31,14 +37,22 @@ export class ApiError extends Error {
   }
 }
 
+async function sessionHeaders(): Promise<Record<string, string>> {
+  const token = await sessionToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+const credentials: RequestCredentials = isNativeApp ? 'omit' : 'include'
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}) {
   let response: Response
   try {
     response = await fetch(`${apiBase}${path}`, {
       ...init,
-      credentials: 'include',
+      credentials,
       headers: {
         Accept: 'application/json',
+        ...await sessionHeaders(),
         ...init.headers,
       },
     })
@@ -73,8 +87,8 @@ export async function apiBlobRequest(path: string, signal?: AbortSignal) {
   let response: Response
   try {
     response = await fetch(`${apiBase}${path}`, {
-      credentials: 'include',
-      headers: { Accept: 'image/webp' },
+      credentials,
+      headers: { Accept: 'image/webp', ...await sessionHeaders() },
       signal,
     })
   } catch (error: unknown) {
@@ -110,11 +124,14 @@ export const dayTrailApi = {
   ready(signal?: AbortSignal) {
     return apiRequest<{ status: 'ready' }>('/api/ready', { signal })
   },
-  login(email: string, password: string, signal?: AbortSignal) {
-    return jsonRequest<UserResponse>('/api/auth/login', { email, password }, signal)
+  async login(email: string, password: string, signal?: AbortSignal) {
+    const { sessionToken: token, user } = await jsonRequest<LoginResponse>('/api/auth/login', { email, password }, signal)
+    if (token) await saveSessionToken(token)
+    return { user }
   },
-  logout(signal?: AbortSignal) {
-    return jsonRequest<void>('/api/auth/logout', {}, signal)
+  async logout(signal?: AbortSignal) {
+    await jsonRequest<void>('/api/auth/logout', {}, signal)
+    await clearSessionToken()
   },
   me(signal?: AbortSignal) {
     return apiRequest<UserResponse>('/api/auth/me', { signal })

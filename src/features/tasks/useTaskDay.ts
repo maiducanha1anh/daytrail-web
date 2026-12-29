@@ -7,8 +7,8 @@ const emptySummary = (date: string): TaskSummary => ({ date, total: 0, completed
 
 export function taskErrorMessage(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.kind === 'network') return 'Không thể kết nối đến máy chủ. Hãy kiểm tra backend rồi thử lại.'
-    if (error.status === 503) return 'Database tạm thời chưa sẵn sàng. Dữ liệu hoặc bản nháp hiện tại vẫn được giữ; hãy kiểm tra trạng thái kết nối rồi thử lại.'
+    if (error.kind === 'network') return 'Không thể kết nối đến DayTrail. Hãy kiểm tra mạng rồi thử lại.'
+    if (error.status === 503) return 'DayTrail đang tạm gián đoạn. Bản nháp của bạn vẫn được giữ; hãy thử lại sau ít phút.'
     if (error.status && error.status >= 500) return 'Máy chủ đang gặp lỗi. Vui lòng thử lại.'
     return error.message
   }
@@ -109,6 +109,7 @@ export function useTaskDay(date: string, onUnauthorized: () => void) {
     refreshing: refreshingDate === date,
     error: loadedDate === date ? error : undefined,
     reload: () => load(true),
+    refresh: () => load(false),
     acceptTask,
     removeTask,
   }

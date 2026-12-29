@@ -6,7 +6,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 function messageFor(error: unknown) {
   if (error instanceof ApiError && error.kind === 'network') return 'Không thể kết nối máy chủ. Email chưa được gửi; hãy thử lại.'
   if (error instanceof ApiError && error.status === 429) return 'Bạn vừa gửi yêu cầu. Vui lòng chờ một phút rồi thử lại.'
-  if (error instanceof ApiError && error.status === 503) return 'Dịch vụ email hoặc database đang gián đoạn. Vui lòng thử lại sau.'
+  if (error instanceof ApiError && error.status === 503) return 'Dịch vụ gửi email đang gián đoạn. Vui lòng thử lại sau.'
   return 'Chưa thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.'
 }
 

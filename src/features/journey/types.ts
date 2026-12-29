@@ -17,7 +17,8 @@ export type JourneyDayCard = {
   highlight: JourneyHighlight | null
   imageCount: number
   images: MediaAsset[]
-  journalId: string
+  /** Null for a day that only has moments. */
+  journalId: string | null
 }
 
 export type JourneyAlbum = {
@@ -44,13 +45,14 @@ export type JourneyDaysResponse = {
 
 export type JourneyDayEntry = {
   content: string
-  createdAt: string
+  createdAt: string | null
   date: string
   highlight: JourneyHighlight | null
   images: MediaAsset[]
-  journalId: string
-  updatedAt: string
-  version: number
+  /** Null, like the fields that describe the journal, for a day that only has moments. */
+  journalId: string | null
+  updatedAt: string | null
+  version: number | null
 }
 
 export type JourneyDayResponse = { date: string; entry: JourneyDayEntry | null }

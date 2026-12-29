@@ -75,7 +75,7 @@ export function AccountLinkPanel({ link, onBack, onRequestNewReset, onResetCompl
     {!notice && <form onSubmit={submit}>
       {link.kind === 'reset' && <>
         <PasswordField id="reset-password" label="Mật khẩu mới" autoComplete="new-password" value={password} onChange={setPassword} />
-        <p className="password-hint">Ít nhất 12 ký tự và không quá 72 byte UTF-8. Khoảng trắng đầu/cuối được giữ nguyên.</p>
+        <p className="password-hint">Ít nhất 12 ký tự. Có thể dùng một câu dễ nhớ, kể cả dấu cách.</p>
         <PasswordField id="reset-password-confirmation" label="Xác nhận mật khẩu mới" autoComplete="new-password" value={confirmation} onChange={setConfirmation} />
       </>}
       <button className="primary-button" type="submit" disabled={!link.token || submitting}>{submitting ? 'Đang xác nhận…' : title}</button>

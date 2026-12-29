@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
-import { addDays, formatLocalDate, parseLocalDate } from './date'
+import { addDays, formatLocalDate, parseLocalDate, todayKey } from './date'
 import { DialogFrame } from './DialogFrame'
 import { taskApi } from './api'
 import { taskErrorMessage } from './useTaskDay'
@@ -23,6 +23,13 @@ const weekdayOptions = [
   { value: 7, label: 'Chủ nhật', short: 'CN' },
 ]
 
+/** For today, the next full hour; for other days, 9 in the morning. */
+function defaultTimes(date: string) {
+  const hour = date === todayKey() ? Math.min(new Date().getHours() + 1, 23) : 9
+  const at = (value: number) => `${String(value).padStart(2, '0')}:00`
+  return { start: at(hour), end: hour === 23 ? '23:59' : at(hour + 1) }
+}
+
 function isoWeekday(date: string) {
   const parsed = parseLocalDate(date)
   if (!parsed) return 1
@@ -37,8 +44,8 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
   task?: Task
 }) {
   const [name, setName] = useState(task?.name ?? '')
-  const [startTime, setStartTime] = useState(task?.startTime ?? '09:00')
-  const [endTime, setEndTime] = useState(task?.endTime ?? '10:00')
+  const [startTime, setStartTime] = useState(() => task?.startTime ?? defaultTimes(date).start)
+  const [endTime, setEndTime] = useState(() => task?.endTime ?? defaultTimes(date).end)
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal')
   const [group, setGroup] = useState(task?.group ?? '')
   const [description, setDescription] = useState(task?.description ?? '')

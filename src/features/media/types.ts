@@ -17,6 +17,7 @@ export type MediaAsset = {
 export type MediaOwner =
   | { type: 'task'; taskId: string }
   | { type: 'journal'; date: string; journalVersion: number | null }
+  | { type: 'moment'; date: string }
 
 export type UploadState = 'queued' | 'uploading' | 'success' | 'error'
 

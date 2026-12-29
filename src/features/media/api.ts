@@ -7,6 +7,7 @@ type MutationResponse = { image: MediaAsset; journalVersion?: number }
 type DeleteResponse = { cleanupStatus: 'deleted' | 'pending'; journalVersion?: number | null }
 
 function ownerPath(owner: MediaOwner) {
+  if (owner.type === 'moment') return `/api/moments/${encodeURIComponent(owner.date)}/images`
   return owner.type === 'task'
     ? `/api/tasks/${encodeURIComponent(owner.taskId)}/images`
     : `/api/journals/${encodeURIComponent(owner.date)}/images`

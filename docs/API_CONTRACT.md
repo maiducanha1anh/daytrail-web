@@ -491,7 +491,7 @@ Thiếu/sai `from`, `to`; `to < from`; khoảng quá 366 ngày; page/limit sai h
 
 Mọi endpoint dưới đây yêu cầu cookie phiên hợp lệ và chỉ truy cập dữ liệu của user trong session. Bucket R2 là private; response không chứa `userId`, object key, access key hoặc URL public lâu dài. URL `fullUrl` và `thumbnailUrl` là endpoint nội bộ của API.
 
-Giới hạn V1: tối đa 12 ảnh cho mỗi task hoặc journal; input tối đa 8 MiB; caption tối đa 500 ký tự. Chỉ nhận JPEG, PNG và WebP tĩnh sau khi kiểm tra bytes và giải mã thật. Backend xoay orientation, bỏ metadata, tạo WebP full tối đa 2.560 px cùng thumbnail tối đa 480 px; không giữ file gốc.
+Giới hạn V1: tối đa 12 ảnh cho mỗi task hoặc journal, 24 khoảnh khắc mỗi ngày; input tối đa 8 MiB; caption tối đa 500 ký tự. Chỉ nhận JPEG, PNG và WebP tĩnh sau khi kiểm tra bytes và giải mã thật. Backend xoay orientation, bỏ metadata, tạo WebP full tối đa 2.560 px cùng thumbnail tối đa 480 px; không giữ file gốc.
 
 Metadata ảnh trả về gồm `id`, `caption`, `mimeType`, `byteSize`, kích thước full/thumbnail, `version`, timestamps, `fullUrl` và `thumbnailUrl`.
 
@@ -516,13 +516,33 @@ Multipart giống ảnh task và bắt buộc thêm trường `version`: dùng c
 
 Trả `images` cùng `journalVersion`. Ngày chưa có journal trả mảng rỗng và `journalVersion: null`; thao tác đọc không tự tạo dữ liệu.
 
+### `POST /api/moments/:date/images`
+
+Khoảnh khắc là ảnh trong ngày, chỉ gắn với user và ngày `YYYY-MM-DD`. Multipart giống ảnh task, không gửi `version`. Không tạo hoặc thay đổi journal; ảnh xuất hiện trong Hành trình. Đủ 24 ảnh trong ngày trả HTTP 409. Response là `{ "image": … }`.
+
+### `GET /api/moments?limit=14&before=2026-12-29`
+
+Trả `{ "days": [{ "date", "images" }], "nextBefore" }`: ngày mới nhất trước, ảnh trong ngày theo thời điểm tạo. `limit` là số ngày, từ 1 đến 31, mặc định 14. `before` chỉ lấy các ngày trước ngày đó; `nextBefore` là giá trị cho lần gọi tiếp theo hoặc `null` khi đã hết. Sửa chú thích và xóa dùng `/api/images/:imageId` như ảnh task. Mỗi ngày có thêm `coverImageId` là ảnh đại diện.
+
+### `GET /api/moments/:date/images`
+
+Trả `{ "date", "images", "coverImageId" }` của một ngày; ngày chưa có ảnh trả mảng rỗng và `coverImageId: null`.
+
+### `PUT /api/moments/:date/cover`
+
+Gửi JSON `{ "imageId": "…" }` để chọn ảnh đại diện của ngày; trả cùng dạng với endpoint trên. Ảnh không thuộc ngày đó hoặc thuộc user khác trả 404. Khi chưa chọn, ảnh đầu tiên của ngày là đại diện; khi ảnh đã chọn bị xóa, backend tự dùng ảnh còn lại.
+
+### `GET /api/moments/covers?month=2026-12`
+
+Trả `{ "covers": [{ "date", "image", "imageCount" }] }` cho lịch tháng, chỉ gồm ngày có khoảnh khắc.
+
 ### `GET /api/images/:imageId/file?variant=full|thumbnail`
 
 Backend kiểm tra session, owner và quan hệ task/journal trước rồi mới đọc R2. Thành công trả `image/webp`, `Cache-Control: private, no-store`, `Content-Disposition: inline` và `X-Content-Type-Options: nosniff`. Không đăng nhập trả 401; ảnh của user khác hoặc đã bị xóa trả 404.
 
 ### `PATCH /api/images/:imageId`
 
-Yêu cầu JSON, Origin hợp lệ, `caption` và `version` ảnh. Với ảnh journal phải kèm `journalVersion`; với ảnh task không được gửi trường này. Thành công trả metadata ảnh có version tăng 1 và, khi áp dụng, `journalVersion` mới. Version cũ trả 409.
+Yêu cầu JSON, Origin hợp lệ, `caption` và `version` ảnh. Với ảnh journal phải kèm `journalVersion`; với ảnh task và khoảnh khắc không được gửi trường này. Thành công trả metadata ảnh có version tăng 1 và, khi áp dụng, `journalVersion` mới. Version cũ trả 409.
 
 ### `DELETE /api/images/:imageId`
 
@@ -536,23 +556,23 @@ Thiếu cấu hình hoặc R2 gián đoạn trả HTTP 503, mã `MEDIA_STORAGE_U
 
 ## Hành trình
 
-Mọi endpoint `/api/journey/*` yêu cầu phiên hợp lệ, chỉ đọc/ghi dữ liệu của user hiện tại và giữ hành vi HTTP 401/503 chung. Các thao tác ghi yêu cầu JSON cùng Origin hợp lệ. Hành trình chỉ trả nhật ký cùng ảnh/chú thích nhật ký; không trả task, note task hoặc ảnh task.
+Mọi endpoint `/api/journey/*` yêu cầu phiên hợp lệ, chỉ đọc/ghi dữ liệu của user hiện tại và giữ hành vi HTTP 401/503 chung. Các thao tác ghi yêu cầu JSON cùng Origin hợp lệ. Hành trình trả nhật ký, ảnh/chú thích nhật ký và ảnh Khoảnh khắc; không trả task, note task hoặc ảnh task.
 
 ### Album năm và tháng
 
 - `GET /api/journey/year/:year`: trả đúng 12 phần tử `months` theo thứ tự lịch. Mỗi tháng chỉ có metadata gọn gồm `title`, `customTitle`, số ngày/ảnh, đoạn trích ngắn và tối đa một ảnh bìa thumbnail; không tải nội dung đầy đủ hoặc ảnh full của cả năm.
 - `GET /api/journey/month/:year/:month`: trả `album` và tối đa 6 `previewDays`. Ngày nổi bật được ưu tiên; phần còn lại được phân bố ổn định theo thời gian rồi toàn bộ được sắp tăng dần.
-- `PUT /api/journey/albums/:year/:month`: cập nhật `{ "title": "Mùa thu", "coverImageId": null }`. `title` tùy chọn, tối đa 100 ký tự; `coverImageId=null` dùng bìa tự động. Ảnh thủ công phải là ảnh journal ready, thuộc user hiện tại và nằm đúng tháng. Response giống endpoint tháng.
+- `PUT /api/journey/albums/:year/:month`: cập nhật `{ "title": "Mùa thu", "coverImageId": null }`. `title` tùy chọn, tối đa 100 ký tự; `coverImageId=null` dùng bìa tự động. Ảnh thủ công phải là ảnh journal hoặc moment ready, thuộc user hiện tại và nằm đúng tháng. Response giống endpoint tháng.
 
-Album tự động ưu tiên ảnh của nhật ký nổi bật, sau đó ảnh nhật ký đầu tiên theo thứ tự ổn định. Nếu không có ảnh, client dùng đoạn trích nhật ký; không tạo ảnh giả. Metadata album có unique index `userId + year + month`. Xóa ảnh/journal nguồn không làm treo bìa hoặc đoạn trích: tham chiếu thủ công được dọn và response quay về fallback hợp lệ.
+Album tự động ưu tiên ảnh của nhật ký nổi bật, sau đó ảnh đầu tiên theo ngày; trong một ngày, ảnh nhật ký đứng trước ảnh Khoảnh khắc. Nếu không có ảnh, client dùng đoạn trích nhật ký; không tạo ảnh giả. Metadata album có unique index `userId + year + month`. Xóa ảnh/journal nguồn không làm treo bìa hoặc đoạn trích: tham chiếu thủ công được dọn và response quay về fallback hợp lệ.
 
 ### Ngày trong Album
 
 - `GET /api/journey/days?from=2026-10-01&to=2026-10-31&page=1&limit=20`: trả các ngày có journal hoặc ảnh, sắp ngày tăng dần và phân trang. Khoảng tối đa 366 ngày; `limit` mặc định 20, tối đa 50.
-- `GET /api/journey/days/:date`: trả đầy đủ nội dung journal, version, highlight và ảnh/chú thích của ngày; ngày trống trả `{ "date", "entry": null }`.
-- `GET /api/journey/covers?from=2026-10-01&to=2026-10-31&page=1&limit=20`: trả bộ chọn ảnh bìa phân trang, chỉ gồm ảnh journal ready của user trong khoảng. Endpoint này cho phép khoảng dài để dùng cho giai đoạn.
+- `GET /api/journey/days/:date`: trả đầy đủ nội dung journal, version, highlight và ảnh/chú thích của ngày; ngày trống trả `{ "date", "entry": null }`. Ngày chỉ có ảnh Khoảnh khắc trả `content` rỗng và `journalId`, `version`, `createdAt`, `updatedAt` là `null`.
+- `GET /api/journey/covers?from=2026-10-01&to=2026-10-31&page=1&limit=20`: trả bộ chọn ảnh bìa phân trang, chỉ gồm ảnh journal và moment ready của user trong khoảng. Endpoint này cho phép khoảng dài để dùng cho giai đoạn.
 
-Mỗi thẻ ngày gọn có `journalId`, `date`, `excerpt`, `imageCount`, tối đa ba thumbnail `images` và `highlight`. Ảnh chỉ chứa metadata cùng URL API có session; không trả object key, `userId` hoặc bí mật R2. Ngày/query sai, `to < from`, khoảng danh sách ngày quá 366 ngày, `page`/`limit` sai hoặc field lạ trả HTTP 400.
+Mỗi thẻ ngày gọn có `journalId` (`null` khi ngày chỉ có ảnh Khoảnh khắc), `date`, `excerpt`, `imageCount`, tối đa ba thumbnail `images` và `highlight`. Ảnh chỉ chứa metadata cùng URL API có session; không trả object key, `userId` hoặc bí mật R2. Ngày/query sai, `to < from`, khoảng danh sách ngày quá 366 ngày, `page`/`limit` sai hoặc field lạ trả HTTP 400.
 
 ### Khoảnh khắc nổi bật
 
@@ -569,12 +589,12 @@ HTTP 201 khi tạo, HTTP 200 khi gửi lại cùng journal (idempotent). `source
 ### Giai đoạn cá nhân
 
 - `GET /api/journey/phases`: trả tối đa 100 giai đoạn, mới nhất theo ngày bắt đầu trước.
-- `GET /api/journey/phases/:phaseId/days?page=1&limit=20`: trả các ngày journal thuộc giai đoạn theo trang. Endpoint không áp giới hạn 366 ngày cho toàn giai đoạn và không tải toàn bộ một lần.
+- `GET /api/journey/phases/:phaseId/days?page=1&limit=20`: trả các ngày có journal hoặc ảnh thuộc giai đoạn theo trang. Endpoint không áp giới hạn 366 ngày cho toàn giai đoạn và không tải toàn bộ một lần.
 - `POST /api/journey/phases`: tạo và trả HTTP 201.
 - `PATCH /api/journey/phases/:phaseId`: sửa các trường được phép và trả HTTP 200.
 - `DELETE /api/journey/phases/:phaseId`: xóa giai đoạn, trả HTTP 204; journal/ảnh gốc không bị xóa.
 
-Body tạo gồm `name` (1–120 ký tự), `startDate`, `endDate`, `coverImageId` (`null` hoặc ID ảnh journal private đã có), `introduction` (tối đa 2.000 ký tự) và `summary` (tối đa 5.000 ký tự). `endDate` không trước `startDate`. Backend xác nhận bìa là ảnh journal ready, thuộc user hiện tại và nằm trong khoảng giai đoạn; ảnh task, ngoài khoảng hoặc khác chủ trả 400. Xóa trực tiếp ảnh bìa hoặc journal chứa ảnh đó đặt `coverImageId` về `null` mà không xóa dữ liệu nguồn khác.
+Body tạo gồm `name` (1–120 ký tự), `startDate`, `endDate`, `coverImageId` (`null` hoặc ID ảnh journal/moment private đã có), `introduction` (tối đa 2.000 ký tự) và `summary` (tối đa 5.000 ký tự). `endDate` không trước `startDate`. Backend xác nhận bìa là ảnh journal hoặc moment ready, thuộc user hiện tại và nằm trong khoảng giai đoạn; ảnh task, ngoài khoảng hoặc khác chủ trả 400. Xóa trực tiếp ảnh bìa hoặc journal chứa ảnh đó đặt `coverImageId` về `null` mà không xóa dữ liệu nguồn khác.
 
 ## Góc của mình — hồ sơ riêng tư
 

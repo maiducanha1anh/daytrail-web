@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
 import { JournalEditor } from '../journals/JournalEditor'
+import { PrivateImage } from '../media/PrivateImage'
+import { DayPhotos } from '../moments/DayPhotos'
+import { useDayCovers } from '../moments/useDayCovers'
 import { TaskCollection } from '../tasks/TaskCollection'
-import { TaskDetailDialog } from '../tasks/TaskDetailDialog'
+import { TaskDialogs } from '../tasks/TaskDialogs'
 import { dateRange, formatLocalDate, monthCells, monthLabel } from '../tasks/date'
 import type { useTaskDay } from '../tasks/useTaskDay'
 import type { Task, TaskSummary } from '../tasks/types'
@@ -50,25 +53,27 @@ export function YearView({ error, loading, onOpenMonth, onRetry, summaries, year
   }), [summaries, year])
 
   return <section className="content-card calendar-main-view" aria-labelledby="year-view-title">
-    <div className="section-heading"><h2 id="year-view-title">Tổng quan năm {year}</h2></div>
+    <h2 className="sr-only" id="year-view-title">Tổng quan năm {year}</h2>
     <RangeFeedback error={error} loading={loading} onRetry={onRetry} />
     {!loading && !error && <div className="year-grid">{months.map((item) => <button key={item.month} type="button" className="year-month-card" onClick={() => onOpenMonth(item.month)}>
-      <span>{monthLabel(year, item.month)}</span>
+      <span>Tháng {item.month + 1}</span>
       {item.total === 0 ? <strong>Chưa có việc</strong> : <><strong>{item.total} công việc</strong><small>{item.completed}/{item.total} hoàn thành · {item.percentage}%</small><span className="month-progress"><i style={{ width: `${item.percentage}%` }} /></span></>}
     </button>)}</div>}
   </section>
 }
 
-export function MonthView({ acceptTask, error, loading, onOpenDay, onRetry, onSelectDate, onSeriesChanged, onUnauthorized, registerNavigationGuard, removeTask, selectedDate, summaries, taskDay, today, year, month }: {
+export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChanged, onRetry, onSelectDate, onSeriesChanged, onUnauthorized, photoRevision, registerNavigationGuard, removeTask, selectedDate, summaries, taskDay, today, year, month }: {
   acceptTask: (task: Task) => void
   error?: string
   loading: boolean
   month: number
   onOpenDay: () => void
+  onPhotosChanged: () => void
   onRetry: () => void
   onSelectDate: (date: string) => void
   onSeriesChanged: () => void
   onUnauthorized: () => void
+  photoRevision: string
   registerNavigationGuard: GuardRegistrar
   removeTask: (id: string) => void
   selectedDate: string
@@ -77,31 +82,40 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onRetry, onSe
   today: string
   year: number
 }) {
-  const cells = useMemo(() => monthCells(year, month), [month, year])
+  const cells = useMemo(() => {
+    const all = monthCells(year, month)
+    // Leave out a last week that belongs entirely to the next month.
+    return all.slice(35).some((cell) => cell.inMonth) ? all : all.slice(0, 35)
+  }, [month, year])
   const byDate = useMemo(() => summaryMap(summaries), [summaries])
+  const photos = useDayCovers(`${year}-${String(month + 1).padStart(2, '0')}`, photoRevision, onUnauthorized)
   return <div className="calendar-view-stack month-calendar-split">
     <section className="content-card calendar-main-view" aria-labelledby="month-view-title">
-      <div className="section-heading"><h2 id="month-view-title">{monthLabel(year, month)}</h2></div>
+      <h2 className="sr-only" id="month-view-title">{monthLabel(year, month)}</h2>
       <RangeFeedback error={error} loading={loading} onRetry={onRetry} />
       <div className="month-view-weekdays" aria-hidden="true">{monthWeekDays.map((day) => <span key={day}>{day}</span>)}</div>
       <div className="month-view-grid">{cells.map((cell) => {
         const summary = byDate.get(cell.key)
-        const past = cell.key < today
-        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''}`} onClick={() => onSelectDate(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={formatLocalDate(cell.key)}>
+        const cover = cell.inMonth ? photos?.covers.get(cell.key) : undefined
+        const tasks = cell.inMonth && summary && summary.total > 0 ? summary : undefined
+        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => onSelectDate(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}`}>
+          {cover && <PrivateImage className="month-day-photo" path={cover.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />}
           <span className="month-day-number">{cell.day}</span>
-          {cell.inMonth && summary && summary.total > 0 && <span className="month-day-meta">{past ? `${summary.completed}/${summary.total} · ${summary.completionPercentage}%` : `${summary.total} việc`}</span>}
-          {cell.inMonth && !summary && <span className="month-day-empty">Không có việc</span>}
+          {tasks && <span className="month-day-meta">{cell.key > today ? <span>{tasks.total} việc</span> : <><span>{tasks.completed}/{tasks.total}</span><span>{tasks.completionPercentage}%</span></>}</span>}
+          {cover && !tasks && !loading && !error && <span className="month-day-meta"><span>0 việc</span></span>}
         </button>
       })}</div>
+      {photos?.failed && <p className="field-help" role="status">Chưa tải được ảnh của tháng này.</p>}
     </section>
     <section className="content-card calendar-selected-day" aria-labelledby="month-selected-title">
       <div className="section-heading"><div><p className="eyebrow">Ngày đã chọn</p><h2 id="month-selected-title">{formatLocalDate(selectedDate)}</h2></div><button className="secondary-button" type="button" onClick={onOpenDay}>Mở chế độ Ngày</button></div>
+      <DayPhotos key={selectedDate} date={selectedDate} revision={photoRevision} onChanged={onPhotosChanged} onUnauthorized={onUnauthorized} />
       <TaskCollection date={selectedDate} tasks={taskDay.tasks} loading={taskDay.loading} error={taskDay.error} reload={taskDay.reload} acceptTask={acceptTask} removeTask={removeTask} onSeriesChanged={onSeriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />
     </section>
   </div>
 }
 
-export function WeekView({ error, from, loading, onOpenDay, onRetry, onSeriesChanged, onTaskChanged, onUnauthorized, registerNavigationGuard, tasks, to, today }: {
+export function WeekView({ error, from, loading, onOpenDay, onRetry, onSeriesChanged, onTaskChanged, onTaskDeleted, onUnauthorized, registerNavigationGuard, tasks, to, today }: {
   error?: string
   from: string
   loading: boolean
@@ -109,6 +123,7 @@ export function WeekView({ error, from, loading, onOpenDay, onRetry, onSeriesCha
   onRetry: () => void
   onSeriesChanged: () => void
   onTaskChanged: (task: Task) => void
+  onTaskDeleted: (id: string) => void
   onUnauthorized: () => void
   registerNavigationGuard: GuardRegistrar
   tasks: Task[]
@@ -135,7 +150,7 @@ export function WeekView({ error, from, loading, onOpenDay, onRetry, onSeriesCha
         <span>{task.startTime}–{task.endTime}</span><strong>{task.name}</strong><small>{task.completed ? 'Đã hoàn thành' : 'Chưa làm'}{task.recurrence ? ` · ↻ ${repeatLabel[task.recurrence.frequency]}` : ''}</small>
       </button>)}{(grouped.get(date) ?? []).length === 0 && <span className="week-empty">Không có việc</span>}</div>
     </section>)}</div>}
-    {selectedTask && <TaskDetailDialog key={selectedTask.id} task={selectedTask} onClose={() => setSelectedTask(undefined)} onSeriesChanged={(message) => { setSeriesNotice(message); onSeriesChanged() }} onTaskChanged={acceptTask} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
+    {selectedTask && <TaskDialogs key={selectedTask.id} task={selectedTask} onClose={() => setSelectedTask(undefined)} onDeleted={(task) => { setSelectedTask(undefined); setSeriesNotice(task.recurrence ? 'Đã xóa lần thực hiện này.' : 'Đã xóa công việc.'); onTaskDeleted(task.id) }} onNotice={setSeriesNotice} onSeriesChanged={(message) => { setSeriesNotice(message); onSeriesChanged() }} onTaskChanged={acceptTask} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
   </section>
 }
 

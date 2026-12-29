@@ -26,13 +26,14 @@ function viewRange(view: CalendarView, selectedDate: string) {
 function viewTitle(view: CalendarView, selectedDate: string) {
   const date = parseLocalDate(selectedDate) ?? new Date()
   if (view === 'year') return `Năm ${date.getFullYear()}`
-  if (view === 'month') return monthLabel(date.getFullYear(), date.getMonth())
+  // Short forms, so the title fits between the arrows on a phone.
+  if (view === 'month') return `Tháng ${date.getMonth() + 1}, ${date.getFullYear()}`
   if (view === 'week') {
     const from = startOfWeek(selectedDate)
     const to = endOfWeek(selectedDate)
-    return `${formatLocalDate(from, { day: 'numeric', month: 'short' })} – ${formatLocalDate(to, { day: 'numeric', month: 'short', year: 'numeric' })}`
+    return `${formatLocalDate(from, { day: 'numeric', month: 'numeric' })} – ${formatLocalDate(to, { day: 'numeric', month: 'numeric', year: 'numeric' })}`
   }
-  return formatLocalDate(selectedDate)
+  return formatLocalDate(selectedDate, { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })
 }
 
 function shiftForView(view: CalendarView, selectedDate: string, direction: -1 | 1) {
@@ -42,8 +43,9 @@ function shiftForView(view: CalendarView, selectedDate: string, direction: -1 | 
   return addDays(selectedDate, direction)
 }
 
-export function CalendarPage({ initialJournalDate, onUnauthorized, registerNavigationGuard, requestNavigation }: {
+export function CalendarPage({ initialJournalDate, momentRevision, onUnauthorized, registerNavigationGuard, requestNavigation }: {
   initialJournalDate?: string
+  momentRevision: number
   onUnauthorized: () => void
   registerNavigationGuard: GuardRegistrar
   requestNavigation: (next: () => void) => void
@@ -58,10 +60,14 @@ export function CalendarPage({ initialJournalDate, onUnauthorized, registerNavig
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState<string>()
   const [revision, setRevision] = useState(0)
+  const [photoRevision, setPhotoRevision] = useState(0)
   const range = useMemo(() => viewRange(view, selectedDate), [selectedDate, view])
   const rangeData = useCalendarRange(range.from, range.to, view === 'week', revision, onUnauthorized)
   const taskDay = useTaskDay(selectedDate, onUnauthorized)
   const selected = parseLocalDate(selectedDate) ?? initialDate
+
+  // On narrow screens the month and year views already are a way to pick a date.
+  const pickDate = view === 'week' || view === 'day'
 
   function navigate(action: () => void) {
     requestNavigation(action)
@@ -133,20 +139,20 @@ export function CalendarPage({ initialJournalDate, onUnauthorized, registerNavig
   }
 
   return <div className="calendar-page page-stack">
-    <header className="page-heading calendar-page-heading"><div><h1>Lịch</h1><p>Lập kế hoạch và xem lại từng khoảng thời gian.</p></div></header>
+    <header className="page-heading calendar-page-heading"><div><h1>Lịch</h1><p>Lập kế hoạch và xem lại từng khoảng thời gian.</p></div><button className="primary-button compact" type="button" onClick={() => setCreating(true)}>＋ Công việc</button></header>
     {notice && <div className="form-message success page-notice" role="status">{notice}</div>}
-    <button className="calendar-toggle" type="button" aria-expanded={calendarOpen} onClick={() => setCalendarOpen((open) => !open)}>{calendarOpen ? 'Thu gọn lịch chọn ngày' : 'Mở lịch chọn ngày'} · {monthLabel(miniMonth.year, miniMonth.month)}</button>
+    {pickDate && <button className="calendar-toggle" type="button" aria-expanded={calendarOpen} onClick={() => setCalendarOpen((open) => !open)}>{calendarOpen ? 'Thu gọn lịch chọn ngày' : 'Mở lịch chọn ngày'} · {monthLabel(miniMonth.year, miniMonth.month)}</button>}
 
     <div className="calendar-layout calendar-layout-expanded">
-      <MiniCalendar calendarOpen={calendarOpen} year={miniMonth.year} month={miniMonth.month} selectedDate={selectedDate} today={today} onChangeMonth={(offset) => setMiniMonth((current) => {
+      <MiniCalendar calendarOpen={pickDate && calendarOpen} year={miniMonth.year} month={miniMonth.month} selectedDate={selectedDate} today={today} onChangeMonth={(offset) => setMiniMonth((current) => {
         const date = new Date(current.year, current.month + offset, 1)
         return { year: date.getFullYear(), month: date.getMonth() }
       })} onSelectDate={selectDate} />
       <div className="calendar-workspace">
-        <CalendarToolbar view={view} title={viewTitle(view, selectedDate)} onViewChange={selectView} onPrevious={() => shift(-1)} onNext={() => shift(1)} onToday={goToday} onCreate={() => setCreating(true)} />
+        <CalendarToolbar view={view} title={viewTitle(view, selectedDate)} onViewChange={selectView} onPrevious={() => shift(-1)} onNext={() => shift(1)} onToday={goToday}/>
         {view === 'year' && <YearView year={selected.getFullYear()} summaries={rangeData.summaries} loading={rangeData.loading} error={rangeData.error} onRetry={rangeData.reload} onOpenMonth={openMonth} />}
-        {view === 'month' && <MonthView year={selected.getFullYear()} month={selected.getMonth()} selectedDate={selectedDate} today={today} summaries={rangeData.summaries} loading={rangeData.loading} error={rangeData.error} onRetry={rangeData.reload} onSelectDate={selectDate} onOpenDay={() => openDay()} taskDay={taskDay} acceptTask={acceptTask} removeTask={removeTask} onSeriesChanged={seriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
-        {view === 'week' && <WeekView from={range.from} to={range.to} today={today} tasks={rangeData.tasks} loading={rangeData.loading} error={rangeData.error} onRetry={rangeData.reload} onOpenDay={openDay} onTaskChanged={acceptWeekTask} onSeriesChanged={seriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
+        {view === 'month' && <MonthView year={selected.getFullYear()} month={selected.getMonth()} selectedDate={selectedDate} today={today} summaries={rangeData.summaries} loading={rangeData.loading} error={rangeData.error} onRetry={rangeData.reload} onSelectDate={selectDate} onOpenDay={() => openDay()} taskDay={taskDay} acceptTask={acceptTask} removeTask={removeTask} onPhotosChanged={() => setPhotoRevision((current) => current + 1)} photoRevision={`${momentRevision}:${photoRevision}`} onSeriesChanged={seriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
+        {view === 'week' && <WeekView from={range.from} to={range.to} today={today} tasks={rangeData.tasks} loading={rangeData.loading} error={rangeData.error} onRetry={rangeData.reload} onOpenDay={openDay} onTaskChanged={acceptWeekTask} onTaskDeleted={removeTask} onSeriesChanged={seriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
         {view === 'day' && <DayView selectedDate={selectedDate} taskDay={taskDay} acceptTask={acceptTask} removeTask={removeTask} onSeriesChanged={seriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
       </div>
     </div>

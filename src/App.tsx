@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { App as NativeApp } from '@capacitor/app'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AuthPanel, type AuthMode } from './AuthPanel'
 import loginHero from './assets/auth/login-hero.webp'
 import loginHeroMobile from './assets/auth/login-hero-mobile.webp'
@@ -9,22 +10,31 @@ import { AccountLinkPanel, type AccountLink } from './features/account/AccountLi
 import { ForgotPasswordPanel } from './features/account/ForgotPasswordPanel'
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { JourneyPage } from './features/journey/JourneyPage'
+import { MomentComposer } from './features/moments/MomentComposer'
+import { MomentsPage } from './features/moments/MomentsPage'
 import { PrivateImage } from './features/media/PrivateImage'
 import { profileApi } from './features/profile/api'
 import { ProfilePage } from './features/profile/ProfilePage'
 import type { Profile } from './features/profile/types'
+import { takePhoto } from './native/camera'
+import { isNativeApp } from './native/platform'
+import { onReminderOpened, setReminder } from './native/reminder'
+import { clearTaskReminders } from './native/taskReminders'
+import { useTaskReminders } from './native/useTaskReminders'
+import { TabIcon } from './native/TabIcon'
 import type { GuardRegistrar, NavigationGuard } from './navigation'
 import { TodayPage } from './features/today/TodayPage'
+import { useResume } from './useResume'
 
 type HealthState = 'checking' | 'ready' | 'degraded' | 'offline'
-type Section = 'Hôm nay' | 'Lịch' | 'Hành trình' | 'Hồ sơ'
+type Section = 'Hôm nay' | 'Lịch' | 'Khoảnh khắc' | 'Hành trình' | 'Hồ sơ'
 type SessionState =
   | { status: 'checking' }
   | { status: 'error'; message: string }
   | { status: 'guest'; message?: string }
   | { status: 'authenticated'; user: DayTrailUser }
 
-const sections: Section[] = ['Hôm nay', 'Lịch', 'Hành trình']
+const sections: Section[] = ['Hôm nay', 'Lịch', 'Khoảnh khắc', 'Hành trình']
 
 function initialAccountLink(): AccountLink | undefined {
   const [route, query = ''] = window.location.hash.slice(1).split('?')
@@ -81,7 +91,7 @@ function BrandHeader({ actions, navigation }: { actions?: ReactNode; navigation?
   return <header className="site-header">
     <div className="brand"><span className="mark" aria-hidden="true">D</span><span>DayTrail</span></div>
     {navigation}
-    <div className="header-actions"><HealthBadge />{actions}</div>
+    <div className="header-actions">{!isNativeApp && <HealthBadge />}{actions}</div>
   </header>
 }
 
@@ -90,18 +100,24 @@ function SessionChecking() {
     <BrandHeader />
     <section className="session-state" aria-live="polite" aria-busy="true">
       <span className="spinner" aria-hidden="true" />
-      <h1>Đang kiểm tra phiên đăng nhập</h1>
-      <p>DayTrail đang xác nhận tài khoản của bạn.</p>
+      {isNativeApp ? <h1>Đang mở DayTrail…</h1> : <><h1>Đang kiểm tra phiên đăng nhập</h1>
+      <p>DayTrail đang xác nhận tài khoản của bạn.</p></>}
     </section>
   </main>
 }
 
 function SessionError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  useResume(onRetry)
+  useEffect(() => {
+    window.addEventListener('online', onRetry)
+    return () => window.removeEventListener('online', onRetry)
+  }, [onRetry])
+
   return <main className="app auth-layout">
     <BrandHeader />
     <section className="session-state error-state" role="alert">
       <span className="state-icon" aria-hidden="true">!</span>
-      <h1>Chưa thể kiểm tra phiên</h1>
+      <h1>{isNativeApp ? 'Chưa mở được DayTrail' : 'Chưa thể kiểm tra phiên'}</h1>
       <p>{message}</p>
       <button className="primary-button compact" type="button" onClick={onRetry}>Thử lại</button>
     </section>
@@ -190,6 +206,10 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   const [section, setSection] = useState<Section>(() => initialSection())
   const [profile, setProfile] = useState<Profile>()
   const [calendarJournalTarget, setCalendarJournalTarget] = useState<{ date: string; key: number }>()
+  const [newPhoto, setNewPhoto] = useState<{ file: File; fromCamera: boolean; key: number }>()
+  const [momentRevision, setMomentRevision] = useState(0)
+  const [toast, setToast] = useState<{ canOpen: boolean; text: string }>()
+  useTaskReminders()
   const navigationGuardsRef = useRef(new Set<NavigationGuard>())
 
   const registerNavigationGuard: GuardRegistrar = useCallback((guard) => {
@@ -227,6 +247,56 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     })
   }
 
+  // Android back button: close the open dialog, then return to Today, then hide the app
+  // without closing it, so an unsaved draft is still there when the user comes back.
+  const goBackRef = useRef<() => void>(() => undefined)
+  useEffect(() => {
+    goBackRef.current = () => {
+      if (document.querySelector('[role="dialog"], .confirm-panel')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      else if (section !== 'Hôm nay') selectSection('Hôm nay')
+      else void NativeApp.minimizeApp()
+    }
+  })
+  useEffect(() => {
+    if (!isNativeApp) return
+    const listener = NativeApp.addListener('backButton', () => goBackRef.current())
+    return () => void listener.then((handle) => handle.remove())
+  }, [])
+
+  // Tapping the daily reminder opens Today, where the journal is.
+  const openTodayRef = useRef<() => void>(() => undefined)
+  useEffect(() => {
+    openTodayRef.current = () => selectSection('Hôm nay')
+  })
+  useEffect(() => onReminderOpened(() => openTodayRef.current()), [])
+
+  useEffect(() => {
+    if (isNativeApp) window.scrollTo(0, 0)
+  }, [section])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(undefined), 5_000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  // The photo is reviewed on top of the current screen, so a journal draft underneath stays as it is.
+  async function captureMoment() {
+    setToast(undefined)
+    try {
+      const file = await takePhoto()
+      if (file) setNewPhoto({ file, fromCamera: true, key: Date.now() })
+    } catch {
+      setToast({ canOpen: false, text: 'Chưa mở được máy ảnh. Hãy kiểm tra quyền máy ảnh của DayTrail.' })
+    }
+  }
+
+  function momentSaved() {
+    setNewPhoto(undefined)
+    setMomentRevision((value) => value + 1)
+    setToast({ canOpen: section !== 'Khoảnh khắc', text: 'Đã lưu khoảnh khắc.' })
+  }
+
   function openJournalFromJourney(date: string) {
     requestNavigation(() => {
       setCalendarJournalTarget({ date, key: Date.now() })
@@ -245,14 +315,17 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     {profile?.avatar ? <PrivateImage className="header-avatar" path={profile.avatar.thumbnailUrl} alt="Ảnh đại diện" onUnauthorized={onSessionExpired} showRetry={false} /> : <span className="header-avatar header-avatar-fallback" aria-hidden="true">{user.displayName.trim().charAt(0).toUpperCase()}</span>}
   </button>
 
-  const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item) => <button key={item} type="button" className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}>{item}</button>)}</nav>
+  const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item, index) => <Fragment key={item}>{isNativeApp && index === sections.length / 2 && <button className="capture-button" type="button" onClick={() => void captureMoment()} aria-label="Chụp khoảnh khắc"><TabIcon name="Chụp" /></button>}<button type="button" className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}>{isNativeApp && <TabIcon name={item} />}{item}</button></Fragment>)}</nav>
 
   return <main className="app product-app">
     <BrandHeader navigation={navigation} actions={profileButton} />
-    {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
-    {section === 'Lịch' && <CalendarPage key={calendarJournalTarget?.key ?? 'calendar'} initialJournalDate={calendarJournalTarget?.date} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
+    {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
+    {section === 'Lịch' && <CalendarPage momentRevision={momentRevision} key={calendarJournalTarget?.key ?? 'calendar'} initialJournalDate={calendarJournalTarget?.date} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
+    {section === 'Khoảnh khắc' && <MomentsPage revision={momentRevision} onPhotoChosen={(file) => setNewPhoto({ file, fromCamera: false, key: Date.now() })} onUnauthorized={onSessionExpired} />}
     {section === 'Hành trình' && <JourneyPage onEditJournal={openJournalFromJourney} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
     {section === 'Hồ sơ' && <ProfilePage user={user} loggingOut={loggingOut} logoutError={logoutError} onCredentialsChanged={onCredentialsChanged} onLogout={() => requestNavigation(onLogout)} onProfileSaved={handleProfileSaved} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
+    {newPhoto && <MomentComposer key={newPhoto.key} file={newPhoto.file} onClose={() => setNewPhoto(undefined)} onRetake={newPhoto.fromCamera ? () => void captureMoment() : undefined} onSaved={momentSaved} onUnauthorized={onSessionExpired} />}
+    {toast && <div className="moment-toast" role="status"><span>{toast.text}</span>{toast.canOpen && <button type="button" onClick={() => { setToast(undefined); selectSection('Khoảnh khắc') }}>Xem</button>}</div>}
     <Footer />
   </main>
 }
@@ -269,6 +342,11 @@ export function App() {
   const [logoutError, setLogoutError] = useState<string>()
   const requestIdRef = useRef(0)
   const controllerRef = useRef<AbortController | undefined>(undefined)
+
+  // However the session ended, the previous account's tasks must stop ringing on this phone.
+  useEffect(() => {
+    if (session.status === 'guest') void clearTaskReminders().catch(() => undefined)
+  }, [session.status])
 
   useEffect(() => {
     if (!accountLink) return
@@ -292,13 +370,13 @@ export function App() {
       .catch((error: unknown) => {
         if (controller.signal.aborted || requestId !== requestIdRef.current) return
         if (error instanceof ApiError && error.status === 401) {
-          setSession({ status: 'guest', message: 'Bạn chưa đăng nhập hoặc phiên trước đã hết hạn.' })
+          setSession({ status: 'guest' })
           return
         }
         const message = error instanceof ApiError && error.kind === 'network'
-          ? 'Không thể kết nối đến backend. Hãy kiểm tra máy chủ rồi thử lại.'
+          ? 'Không thể kết nối đến DayTrail. Hãy kiểm tra mạng rồi thử lại.'
           : error instanceof ApiError && error.status === 503
-            ? 'API đang chạy nhưng database tạm thời chưa sẵn sàng. Phiên của bạn chưa bị coi là hết hạn; hãy khôi phục kết nối database rồi thử lại.'
+            ? 'DayTrail đang tạm gián đoạn. Bạn vẫn đang đăng nhập; hãy thử lại sau ít phút.'
             : 'Máy chủ chưa thể kiểm tra phiên. Vui lòng thử lại.'
         setSession({ status: 'error', message })
       })
@@ -349,6 +427,7 @@ export function App() {
     const requestId = ++requestIdRef.current
     try {
       await dayTrailApi.logout(controller.signal)
+      await setReminder(null).catch(() => undefined)
       if (!controller.signal.aborted && requestId === requestIdRef.current) setSession({ status: 'guest', message: 'Bạn đã đăng xuất an toàn.' })
     } catch (error: unknown) {
       if (controller.signal.aborted || requestId !== requestIdRef.current) return

@@ -16,7 +16,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function requestError(error: unknown, mode: AuthMode) {
   if (!(error instanceof ApiError)) return 'Đã xảy ra lỗi không mong đợi. Vui lòng thử lại.'
-  if (error.kind === 'network') return 'Không thể kết nối đến máy chủ. Hãy kiểm tra backend và thử lại.'
+  if (error.kind === 'network') return 'Không thể kết nối đến DayTrail. Hãy kiểm tra mạng rồi thử lại.'
   if (error.status === 429) return 'Bạn đã thử quá nhiều lần. Vui lòng chờ một lúc rồi thử lại.'
   if (error.status === 503) return 'Database tạm thời chưa sẵn sàng. Vui lòng kiểm tra kết nối rồi thử lại.'
   if (error.status && error.status >= 500) return 'Máy chủ đang gặp lỗi. Vui lòng thử lại sau.'
@@ -213,7 +213,7 @@ export function AuthPanel({ onAuthenticated, onForgotPassword, onModeChange, ses
       />
 
       {mode === 'register' && <>
-        <p className="password-hint">Ít nhất 12 ký tự và không quá 72 byte UTF-8. Khoảng trắng đầu/cuối được giữ nguyên.</p>
+        <p className="password-hint">Ít nhất 12 ký tự. Có thể dùng một câu dễ nhớ, kể cả dấu cách.</p>
         <PasswordField
           id="confirmPassword"
           label="Xác nhận mật khẩu"

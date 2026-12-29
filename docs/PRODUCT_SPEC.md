@@ -10,12 +10,16 @@ Note công việc là nội dung riêng với mô tả kế hoạch và được
 
 Nhật ký ngày độc lập với công việc. Ngày không có công việc vẫn viết được nhật ký. Giao diện văn bản dùng chung giữa Hôm nay và chế độ Ngày của Lịch, bảo vệ bản nháp chưa lưu và không tự ghi đè khi hai tab xung đột. Giao diện nhiều ảnh và chú thích từng ảnh của 4C.2 đã được kiểm chứng kỹ thuật và người dùng duyệt trên máy tính.
 
+## Khoảnh khắc
+
+Khoảnh khắc là ảnh chụp những gì trải qua trong ngày, tách riêng với nhật ký: chụp ảnh không tạo hay sửa nhật ký. Ảnh khoảnh khắc xuất hiện trong Hành trình cùng nhật ký của ngày đó. Mỗi ảnh có giờ chụp và chú thích tùy chọn, xếp theo ngày, tối đa 24 ảnh mỗi ngày. App Android có nút chụp ở chính giữa thanh dưới, dùng được từ mọi màn hình; web thêm ảnh từ máy.
+
 ## Lịch
 
 Lịch là nơi tạo công việc cho ngày đang chọn. Form gồm tên, giờ bắt đầu, giờ kết thúc, mức ưu tiên, nhóm, mô tả và quy tắc lặp; ngày được lấy từ lịch. Có chế độ năm, tháng, tuần, ngày và giao diện riêng phù hợp desktop/mobile.
 
 - Năm: hiển thị 12 tháng và đánh dấu ngày có dữ liệu.
-- Tháng: hiển thị phần trăm hoàn thành cho ngày đã qua; hiển thị công việc hoặc số việc cho ngày tương lai.
+- Tháng: mỗi ô ngày hiển thị ảnh đại diện lấy từ Khoảnh khắc của ngày đó cùng số việc đã xong và phần trăm; ngày chưa tới ghi số việc; ngày có ảnh mà chưa có công việc ghi "0 việc". Mặc định là ảnh đầu tiên; người dùng chọn ảnh khác hoặc thêm ảnh cho ngày đã qua trong phần Ngày đã chọn.
 - Tuần: hiển thị công việc cùng trạng thái.
 - Ngày: hiển thị chi tiết công việc, ghi chú, ảnh và nhật ký.
 
@@ -23,14 +27,16 @@ Ngày không có công việc không được tính là 0% hoàn thành.
 
 Lặp lại V1 gồm: không lặp, hằng ngày, hằng tuần chọn nhiều thứ và hằng tháng cùng ngày trong tháng. Chuỗi bắt buộc ngày kết thúc, tối đa 366 ngày; tháng thiếu ngày tương ứng thì bỏ qua. Mỗi lần xuất hiện có trạng thái, ghi chú và ảnh riêng. Chuyển ngày giữ dữ liệu và liên kết ngày dự kiến ban đầu. Dừng chuỗi từ một ngày sẽ giữ lịch sử đã hoàn thành/có note/có ảnh và xóa phần tương lai chưa có dữ liệu. Chưa hỗ trợ sửa hàng loạt quy tắc chuỗi.
 
+App Android nhắc trước giờ bắt đầu của các việc chưa xong trong 7 ngày tới, mặc định trước 10 phút; mỗi điện thoại tự chọn thời điểm hoặc tắt trong Góc của mình. Lời nhắc do điện thoại tự báo, được cập nhật khi công việc thay đổi trong app hoặc khi mở lại app, và bị xóa khi đăng xuất. Web chưa có nhắc giờ.
+
 ## Hành trình
 
-Hành trình là Album ký ức chỉ đọc nhật ký ngày cùng ảnh/chú thích của nhật ký từ dữ liệu gốc. Task, trạng thái, note và ảnh task không xuất hiện trong Album hoặc bộ chọn bìa. Highlight task cũ được giữ tương thích trong database nhưng không hiển thị và không bị xóa hàng loạt.
+Hành trình là Album ký ức chỉ đọc nhật ký ngày, ảnh/chú thích của nhật ký và ảnh Khoảnh khắc từ dữ liệu gốc. Ngày chỉ có ảnh Khoảnh khắc vẫn có mặt; trong một ngày, ảnh nhật ký đứng trước ảnh Khoảnh khắc. Task, trạng thái, note và ảnh task không xuất hiện trong Album hoặc bộ chọn bìa. Highlight task cũ được giữ tương thích trong database nhưng không hiển thị và không bị xóa hàng loạt.
 
 - Năm có tối đa 12 thẻ tháng gọn. Tháng có bìa/đoạn trích và tối đa 6 ngày xem trước; danh sách đầy đủ được phân trang. Tuần hiển thị các ngày có nội dung; Ngày đọc đầy đủ nhật ký, ảnh, chú thích và dẫn về editor hiện có.
 - Sáu ngày xem trước ưu tiên nhật ký nổi bật, sau đó phân bố ổn định theo thời gian và cuối cùng sắp tăng dần. Không chọn ngẫu nhiên hoặc lặp ngày.
-- Bìa tháng chỉ tham chiếu ảnh nhật ký hợp lệ trong tháng. Nếu không chọn thủ công, hệ thống ưu tiên ảnh của ngày nổi bật rồi ảnh đầu tiên theo thứ tự ổn định; không có ảnh thì dùng đoạn trích nguyên văn. Tiêu đề tùy chọn tối đa 100 ký tự, mặc định là tên tháng.
-- Một giai đoạn cá nhân gồm tên, khoảng ngày, ảnh bìa nhật ký tùy chọn, lời giới thiệu và tổng kết. Nội dung được phân trang và giai đoạn dài hơn 366 ngày vẫn mở được. Xóa thiết lập album/giai đoạn không xóa nhật ký hoặc ảnh nguồn.
+- Bìa tháng chỉ tham chiếu ảnh nhật ký hoặc ảnh Khoảnh khắc hợp lệ trong tháng. Nếu không chọn thủ công, hệ thống ưu tiên ảnh của ngày nổi bật rồi ảnh đầu tiên theo thứ tự ổn định; không có ảnh thì dùng đoạn trích nguyên văn. Tiêu đề tùy chọn tối đa 100 ký tự, mặc định là tên tháng.
+- Một giai đoạn cá nhân gồm tên, khoảng ngày, ảnh bìa tùy chọn (ảnh nhật ký hoặc Khoảnh khắc), lời giới thiệu và tổng kết. Nội dung được phân trang và giai đoạn dài hơn 366 ngày vẫn mở được. Xóa thiết lập album/giai đoạn không xóa nhật ký hoặc ảnh nguồn.
 
 Video hồi tưởng và chia sẻ hành trình nằm sau V1.
 
