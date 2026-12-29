@@ -1,5 +1,16 @@
 import { useState } from 'react'
 import { setTaskReminderMinutes, TASK_REMINDER_MINUTES, taskReminderMinutes } from '../../native/taskReminders'
+import { ChoiceField } from '../../pickers/ChoiceField'
+
+function minutesLabel(value: number) {
+  if (value === 0) return 'Đúng giờ bắt đầu'
+  return value === 60 ? 'Trước 1 giờ' : `Trước ${value} phút`
+}
+
+const options = [
+  { label: 'Không nhắc', value: null },
+  ...TASK_REMINDER_MINUTES.map((value) => ({ label: minutesLabel(value), value })),
+]
 
 export function TaskReminderPanel() {
   const [minutes, setMinutes] = useState(taskReminderMinutes)
@@ -22,12 +33,9 @@ export function TaskReminderPanel() {
 
   return <section className="profile-account reminder-panel" aria-labelledby="task-reminder-title">
     <div className="profile-account-heading"><div><p className="eyebrow">Trên điện thoại này</p><h2 id="task-reminder-title">Nhắc công việc</h2></div></div>
-    <label className="field"><span>Nhắc trước giờ bắt đầu</span>
-      <select value={minutes ?? ''} disabled={saving} onChange={(event) => void change(event.target.value === '' ? null : Number(event.target.value))}>
-        <option value="">Không nhắc</option>
-        {TASK_REMINDER_MINUTES.map((value) => <option key={value} value={value}>{value === 0 ? 'Đúng giờ bắt đầu' : value === 60 ? 'Trước 1 giờ' : `Trước ${value} phút`}</option>)}
-      </select>
-    </label>
+    <div className="field"><label htmlFor="task-reminder-minutes">Nhắc trước giờ bắt đầu</label>
+      <ChoiceField<number | null> id="task-reminder-minutes" label="Nhắc trước giờ bắt đầu" options={options} value={minutes} disabled={saving} onChange={(next) => void change(next)} />
+    </div>
     <p className="field-help">Nhắc các việc chưa xong trong 7 ngày tới. Việc tạo trên web sẽ được nhắc sau khi bạn mở app.</p>
     {error && <p className="form-message error" role="alert">{error}</p>}
   </section>

@@ -19,7 +19,7 @@ Frontend đã build dùng API base rỗng, vì vậy request `/api/...` đi th�
 Render chỉ liên kết repo backend. File `render.frontend-lock.mjs` trong backend khóa:
 
 - Repo: `https://github.com/maiducanha1anh/daytrail-web.git`.
-- Commit: `14fc1b0c044c69f835998557c7aee4dfa131e9bd`.
+- Commit: full SHA ghi trong file đó, đổi mỗi khi đưa giao diện mới lên.
 
 `npm run build:render` thực hiện:
 

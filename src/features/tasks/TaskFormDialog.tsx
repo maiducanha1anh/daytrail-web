@@ -1,5 +1,8 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { ChoiceField } from '../../pickers/ChoiceField'
+import { DateField } from '../../pickers/DateField'
+import { TimeField } from '../../pickers/TimeField'
 import { addDays, formatLocalDate, parseLocalDate, todayKey } from './date'
 import { DialogFrame } from './DialogFrame'
 import { taskApi } from './api'
@@ -21,6 +24,19 @@ const weekdayOptions = [
   { value: 5, label: 'Thứ Sáu', short: 'T6' },
   { value: 6, label: 'Thứ Bảy', short: 'T7' },
   { value: 7, label: 'Chủ nhật', short: 'CN' },
+]
+
+const priorityOptions: { label: string; value: TaskPriority }[] = [
+  { value: 'low', label: 'Thấp' },
+  { value: 'normal', label: 'Bình thường' },
+  { value: 'high', label: 'Cao' },
+]
+
+const repeatOptions: { label: string; value: TaskRepeat }[] = [
+  { value: 'none', label: 'Không lặp' },
+  { value: 'daily', label: 'Hằng ngày' },
+  { value: 'weekly', label: 'Hằng tuần' },
+  { value: 'monthly', label: 'Hằng tháng' },
 ]
 
 /** For today, the next full hour; for other days, 9 in the morning. */
@@ -76,6 +92,15 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
       if (repeat === 'weekly' && weekdays.length === 0) errors.weekdays = 'Hãy chọn ít nhất một thứ trong tuần.'
     }
     return errors
+  }
+
+  function changeStartTime(next: string) {
+    setStartTime(next)
+    // Keep the times in order, so the end does not have to be fixed by hand.
+    if (endTime <= next) {
+      const hour = Number(next.slice(0, 2)) + 1
+      setEndTime(hour > 23 ? '23:59' : `${String(hour).padStart(2, '0')}${next.slice(2)}`)
+    }
   }
 
   function changeRepeat(nextRepeat: TaskRepeat) {
@@ -173,19 +198,17 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
       </div>
       <div className="field">
         <label htmlFor="task-start">Giờ bắt đầu</label>
-        <input id="task-start" type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} aria-invalid={Boolean(fieldErrors.startTime)} required />
+        <TimeField id="task-start" label="Giờ bắt đầu" value={startTime} onChange={changeStartTime} invalid={Boolean(fieldErrors.startTime)} />
         {fieldErrors.startTime && <span className="field-error">{fieldErrors.startTime}</span>}
       </div>
       <div className="field">
         <label htmlFor="task-end">Giờ kết thúc</label>
-        <input id="task-end" type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} aria-invalid={Boolean(fieldErrors.endTime)} required />
+        <TimeField id="task-end" label="Giờ kết thúc" value={endTime} onChange={setEndTime} invalid={Boolean(fieldErrors.endTime)} />
         {fieldErrors.endTime && <span className="field-error">{fieldErrors.endTime}</span>}
       </div>
       <div className="field">
         <label htmlFor="task-priority">Mức ưu tiên</label>
-        <select id="task-priority" value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}>
-          <option value="low">Thấp</option><option value="normal">Bình thường</option><option value="high">Cao</option>
-        </select>
+        <ChoiceField id="task-priority" label="Mức ưu tiên" options={priorityOptions} value={priority} onChange={setPriority} />
       </div>
       <div className="field">
         <label htmlFor="task-group">Nhóm công việc</label>
@@ -200,19 +223,14 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
       </div>
       <div className="field field-span-2">
         <label htmlFor="task-repeat">Lặp lại</label>
-        <select id="task-repeat" value={repeat} onChange={(event) => changeRepeat(event.target.value as TaskRepeat)} disabled={Boolean(task)}>
-          <option value="none">Không lặp</option>
-          <option value="daily">Hằng ngày</option>
-          <option value="weekly">Hằng tuần</option>
-          <option value="monthly">Hằng tháng</option>
-        </select>
+        <ChoiceField id="task-repeat" label="Lặp lại" options={repeatOptions} value={repeat} onChange={changeRepeat} disabled={Boolean(task)} />
         {task && <span className="field-help">Sửa lần này không thay đổi quy tắc của chuỗi.</span>}
       </div>
       {!task && repeat !== 'none' && <div className="recurrence-fields field-span-2">
         <div className="recurrence-summary"><strong>Ngày bắt đầu</strong><span>{formatLocalDate(date)}</span></div>
         <div className="field">
           <label htmlFor="task-repeat-end">Ngày kết thúc</label>
-          <input id="task-repeat-end" type="date" min={date} max={addDays(date, 365)} value={repeatEndDate} onChange={(event) => setRepeatEndDate(event.target.value)} aria-invalid={Boolean(fieldErrors.repeatEndDate)} required />
+          <DateField id="task-repeat-end" label="Ngày kết thúc" min={date} max={addDays(date, 365)} value={repeatEndDate} onChange={setRepeatEndDate} invalid={Boolean(fieldErrors.repeatEndDate)} />
           <span className="field-help">Bắt buộc, được tính trong chuỗi; tối đa 366 ngày tính cả ngày bắt đầu.</span>
           {fieldErrors.repeatEndDate && <span className="field-error">{fieldErrors.repeatEndDate}</span>}
         </div>

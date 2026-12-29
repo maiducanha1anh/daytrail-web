@@ -151,6 +151,11 @@ export const dayTrailApi = {
   resendVerification(signal?: AbortSignal) {
     return jsonRequest<AccountActionResponse>('/api/auth/email-verification/resend', {}, signal)
   },
+  /** Returns a full address that works for a few minutes without a session. */
+  async createExportLink(signal?: AbortSignal) {
+    const { path } = await jsonRequest<{ path: string }>('/api/export', {}, signal)
+    return `${apiBase}${path}`
+  },
   verifyEmail(token: string, signal?: AbortSignal) {
     return jsonRequest<AccountActionResponse>('/api/auth/email-verification/confirm', { token }, signal)
   },

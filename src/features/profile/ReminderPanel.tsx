@@ -1,5 +1,11 @@
 import { useState } from 'react'
 import { REMINDER_HOURS, reminderHour, setReminder } from '../../native/reminder'
+import { ChoiceField } from '../../pickers/ChoiceField'
+
+const options = [
+  { label: 'Không nhắc', value: null },
+  ...REMINDER_HOURS.map((value) => ({ label: `${String(value).padStart(2, '0')}:00`, value })),
+]
 
 export function ReminderPanel() {
   const [hour, setHour] = useState(reminderHour)
@@ -21,12 +27,9 @@ export function ReminderPanel() {
 
   return <section className="profile-account reminder-panel" aria-labelledby="reminder-title">
     <div className="profile-account-heading"><div><p className="eyebrow">Trên điện thoại này</p><h2 id="reminder-title">Nhắc viết nhật ký</h2></div></div>
-    <label className="field"><span>Giờ nhắc mỗi ngày</span>
-      <select value={hour ?? ''} disabled={saving} onChange={(event) => void change(event.target.value ? Number(event.target.value) : null)}>
-        <option value="">Không nhắc</option>
-        {REMINDER_HOURS.map((value) => <option key={value} value={value}>{String(value).padStart(2, '0')}:00</option>)}
-      </select>
-    </label>
+    <div className="field"><label htmlFor="reminder-hour">Giờ nhắc mỗi ngày</label>
+      <ChoiceField<number | null> id="reminder-hour" label="Giờ nhắc mỗi ngày" options={options} value={hour} disabled={saving} onChange={(next) => void change(next)} />
+    </div>
     {error && <p className="form-message error" role="alert">{error}</p>}
   </section>
 }

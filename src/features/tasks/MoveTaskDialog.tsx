@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { DateField } from '../../pickers/DateField'
 import { taskApi } from './api'
 import { formatLocalDate, parseLocalDate } from './date'
 import { DialogFrame } from './DialogFrame'
@@ -56,7 +57,7 @@ export function MoveTaskDialog({ onClose, onMoved, onUnauthorized, task }: {
     <div className="dialog-heading"><p className="eyebrow">{task.recurrence ? 'Chuyển lần này' : 'Chuyển ngày'}</p><h2 id="move-task-title">{task.name}</h2><p>Ngày hiện tại: {formatLocalDate(task.date)}</p></div>
     {error && <div className="form-message error" role="alert">{error}</div>}
     <form className="stack-form" onSubmit={submit}>
-      <div className="field"><label htmlFor="move-date">Ngày mới</label><input id="move-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></div>
+      <div className="field"><label htmlFor="move-date">Ngày mới</label><DateField id="move-date" label="Ngày mới" value={date} onChange={setDate} /></div>
       <p className="field-help">Ghi chú, mô tả và trạng thái hoàn thành sẽ được giữ nguyên.{task.recurrence ? ' Quy tắc chuỗi và các lần khác không thay đổi.' : ''}</p>
       <div className="dialog-actions"><button className="secondary-button" type="button" onClick={onClose} disabled={submitting}>Hủy</button><button className="primary-button compact" type="submit" disabled={submitting}>{submitting ? 'Đang chuyển…' : 'Chuyển ngày'}</button></div>
     </form>

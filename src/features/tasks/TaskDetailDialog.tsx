@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { DateField } from '../../pickers/DateField'
 import { confirmAction } from '../../confirm'
 import { MediaManager, type MediaManagerHandle } from '../media/MediaManager'
 import type { GuardRegistrar } from '../../navigation'
@@ -299,7 +300,7 @@ export function TaskDetailDialog({ onClose, onDeleted, onEdit, onMove, onSeriesC
       {currentTask.recurrence && currentTask.date !== currentTask.recurrence.originalDate && <p className="series-moved-note">Công việc đang mở đã được chuyển ngày. Việc dừng vẫn xét theo ngày dự kiến ban đầu là {formatLocalDate(currentTask.recurrence.originalDate)}.</p>}
       <div className="field">
         <label htmlFor="stop-series-date">Dừng từ ngày</label>
-        <input id="stop-series-date" type="date" min={series.startDate} max={series.endDate} value={stopDate} onChange={(event) => setStopDate(event.target.value)} aria-invalid={Boolean(stopError)} disabled={stopping} />
+        <DateField id="stop-series-date" label="Dừng từ ngày" min={series.startDate} max={series.endDate} value={stopDate} onChange={setStopDate} invalid={Boolean(stopError)} disabled={stopping} />
         <span className="field-help">Mặc định là hôm nay. Ngày phải nằm trong khoảng của chuỗi.</span>
       </div>
       {stopError && <div className="form-message error" role="alert">{stopError}</div>}

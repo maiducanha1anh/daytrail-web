@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, type DayTrailUser } from '../../api'
 import type { GuardRegistrar } from '../../navigation'
 import { AccountPanel } from '../account/AccountPanel'
+import { DataExportPanel } from '../account/DataExportPanel'
 import { PrivateImage } from '../media/PrivateImage'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { isNativeApp } from '../../native/platform'
@@ -253,6 +254,7 @@ export function ProfilePage({ user, loggingOut, logoutError, onCredentialsChange
     {uploading > 0 && <p className="profile-upload-status" role="status">Đang xử lý ảnh riêng tư…</p>}
     {isNativeApp && <TaskReminderPanel />}
     {isNativeApp && <ReminderPanel />}
+    <DataExportPanel blocked={blocked} onUnauthorized={onUnauthorized} />
     <AccountPanel blocked={blocked} onCredentialsChanged={onCredentialsChanged} user={user} />
     {!editing && <div className="profile-logout"><button className="logout-button" type="button" onClick={onLogout} disabled={loggingOut}>{loggingOut ? 'Đang đăng xuất…' : '↪ Đăng xuất'}</button>{logoutError && <p className="form-message error" role="alert">{logoutError}</p>}</div>}
 

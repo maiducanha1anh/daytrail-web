@@ -899,3 +899,69 @@ body::before { content: ""; position: fixed; z-index: 30; inset: 0 0 auto; heigh
   .auth-card .auth-heading { margin: 16px 0 14px; }
   .auth-card form { gap: 14px; }
 }
+
+/* Popups to choose a date, a time or one item, in place of the browser's or phone's own. */
+.dialog-panel { background: var(--color-paper); }
+.picker-field { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #ccd9d0; border-radius: 12px; padding: 11px 13px; color: #18322d; background: #fff; text-align: left; cursor: pointer; }
+.picker-field:hover { border-color: #aabdac; }
+.picker-field:focus-visible { outline: none; border-color: #6f9d53; box-shadow: 0 0 0 3px rgba(139, 189, 88, .18); }
+.picker-field:disabled { color: #606f67; background: #f2f5f2; cursor: default; }
+.picker-field.is-invalid { border-color: #bc5d51; }
+.picker-field.is-empty > span:first-child { color: var(--color-muted); }
+.picker-arrow { color: var(--color-olive); font-size: 17px; line-height: 1; }
+.dialog-backdrop.picker-backdrop { z-index: 55; place-items: center; padding: 18px; }
+.dialog-panel.picker-panel { width: min(100%, 372px); max-height: calc(100vh - 36px); padding: 22px 18px 18px; border: 1px solid var(--color-border); border-radius: 18px; outline: none; }
+.picker-panel .eyebrow { margin: 0; }
+.picker-value { margin: 4px 0 14px; color: var(--color-forest); font-family: var(--font-heading); font-size: 20px; font-weight: 600; }
+.picker-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.picker-toolbar .icon-button, .picker-time .icon-button { width: 44px; height: 44px; flex: none; }
+.picker-title { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 10px; padding: 0 12px; color: var(--color-forest); background: transparent; font-weight: 750; cursor: pointer; }
+.picker-week, .picker-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.picker-week span { padding: 6px 0; color: var(--color-muted); font-size: 12px; font-weight: 700; }
+.picker-days button, .picker-months button, .picker-numbers button { min-width: 0; min-height: 42px; border: 1px solid transparent; border-radius: 11px; padding: 0; color: var(--color-forest); background: transparent; font-size: 15px; cursor: pointer; }
+.picker-days button.outside { color: #7a837c; }
+.picker-days button.today { border-color: #9db58a; }
+.picker-days button:disabled, .picker-months button:disabled { color: #b3bab4; cursor: default; }
+.picker-panel button.selected { color: #fff; background: var(--color-olive); font-weight: 750; }
+.picker-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 0; }
+.picker-months button, .picker-numbers button { border-color: var(--color-border); background: #fff; }
+.picker-time { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 6px 0 4px; }
+.picker-time strong { min-width: 118px; color: var(--color-forest); font-family: var(--font-heading); font-size: 38px; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+.picker-group { margin: 12px 0 7px; color: var(--color-muted); font-family: var(--font-ui); font-size: 13px; }
+.picker-numbers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.picker-options { display: grid; gap: 7px; margin-top: 12px; }
+.picker-options button { min-height: 48px; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--color-border); border-radius: 12px; padding: 0 14px; color: var(--color-forest); background: #fff; text-align: left; cursor: pointer; }
+.picker-panel .dialog-actions { margin-top: 16px; }
+.picker-panel .dialog-actions button { min-height: 44px; }
+.confirm-panel { border: 1px solid var(--color-border); }
+.confirm-panel p { color: var(--color-forest); font-family: var(--font-heading); font-size: 18px; }
+.memory-cover-picker input[type="radio"], .weekday-field input { accent-color: var(--color-olive); }
+@media (hover: hover) {
+  .picker-panel .picker-days button:hover:not(:disabled, .selected), .picker-panel .picker-months button:hover:not(:disabled, .selected), .picker-panel .picker-numbers button:hover:not(.selected), .picker-panel .picker-options button:hover:not(.selected) { background: var(--color-sage); }
+}
+
+/* Journey: the same compact controls as the calendar, and form labels that match the other forms. */
+.journey-phase-form label.field > span:first-child { color: #31483f; font-size: 13px; font-weight: 720; }
+.journey-phase-form .form-grid { display: grid; gap: 14px; }
+.journey-phase-form input::placeholder { color: #6f7a73; }
+.memory-cover-options input[type="radio"] { width: 1px; height: 1px; margin: 0; opacity: 0; }
+.memory-cover-options label.selected { border-color: var(--color-olive); }
+.memory-cover-options label.selected::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: var(--color-olive); font-size: 13px; font-weight: 800; }
+.memory-cover-options label:focus-within { outline: 3px solid rgba(139, 189, 88, .45); outline-offset: 1px; }
+.memory-phases .section-heading .primary-button { flex: none; white-space: nowrap; }
+@media (min-width: 700px) { .journey-phase-form .form-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) {
+  .journey-heading { flex-direction: row; align-items: center; }
+  .journey-heading .secondary-button { flex: none; }
+  .journey-controls { grid-template-columns: minmax(0, 1fr) auto; gap: 11px; }
+  .journey-controls .calendar-view-switch { grid-column: 1 / -1; }
+  .journey-controls .secondary-button { padding-inline: 12px; font-size: 14px; }
+}
+.phase-card-main { min-height: 0; }
+.phase-card .inline-actions { gap: 8px; }
+.phase-card .inline-actions button { min-height: 44px; padding: 0 18px; }
+.picker-field > span:first-child { white-space: nowrap; }
+@media (min-width: 700px) { .journey-phase-form .picker-field { font-size: 14px; } }
+
+.data-export-panel p { line-height: 1.6; }
+.data-export-panel > .secondary-button { margin-top: 14px; }

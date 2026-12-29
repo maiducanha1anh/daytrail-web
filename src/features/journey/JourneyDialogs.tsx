@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api'
 import { confirmAction } from '../../confirm'
 import type { GuardRegistrar } from '../../navigation'
+import { DateField } from '../../pickers/DateField'
 import { PrivateImage } from '../media/PrivateImage'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate, todayKey } from '../tasks/date'
@@ -152,7 +153,14 @@ export function PhaseDialog({ onClose, onSaved, onUnauthorized, phase, registerN
   const requestClose = useUnsavedGuard(dirty, registerNavigationGuard)
 
   function change<K extends keyof JourneyPhaseInput>(key: K, value: JourneyPhaseInput[K]) {
-    setDraft((current) => ({ ...current, [key]: value, ...((key === 'startDate' || key === 'endDate') ? { coverImageId: null } : {}) }))
+    setDraft((current) => ({ ...current, [key]: value }))
+    setError('')
+  }
+
+  function changeDates(startDate: string, endDate: string) {
+    if (startDate === draft.startDate && endDate === draft.endDate) return
+    // The chosen cover may lie outside the new range.
+    setDraft((current) => ({ ...current, coverImageId: null, endDate, startDate }))
     setError('')
   }
 
@@ -177,9 +185,12 @@ export function PhaseDialog({ onClose, onSaved, onUnauthorized, phase, registerN
 
   return <DialogFrame labelledBy="journey-phase-title" onClose={() => requestClose(onClose)}>
     <form className="journey-phase-form" onSubmit={(event) => void submit(event)}>
-      <h2 id="journey-phase-title">{phase ? 'Sửa giai đoạn' : 'Tạo giai đoạn'}</h2>
-      <label className="field"><span>Tên giai đoạn</span><input maxLength={120} value={draft.name} onChange={(event) => change('name', event.target.value)} /></label>
-      <div className="form-grid two-columns"><label className="field"><span>Từ ngày</span><input type="date" value={draft.startDate} onChange={(event) => change('startDate', event.target.value)} /></label><label className="field"><span>Đến ngày</span><input type="date" value={draft.endDate} onChange={(event) => change('endDate', event.target.value)} /></label></div>
+      <div><p className="eyebrow">Album ký ức</p><h2 id="journey-phase-title">{phase ? 'Sửa giai đoạn' : 'Tạo giai đoạn'}</h2></div>
+      <label className="field"><span>Tên giai đoạn</span><input maxLength={120} placeholder="Ví dụ: Học kỳ cuối" value={draft.name} onChange={(event) => change('name', event.target.value)} /></label>
+      <div className="form-grid two-columns">
+        <div className="field"><label htmlFor="phase-start">Từ ngày</label><DateField id="phase-start" label="Từ ngày" value={draft.startDate} onChange={(value) => changeDates(value, value > draft.endDate ? value : draft.endDate)} /></div>
+        <div className="field"><label htmlFor="phase-end">Đến ngày</label><DateField id="phase-end" label="Đến ngày" min={draft.startDate} value={draft.endDate} onChange={(value) => changeDates(draft.startDate, value)} /></div>
+      </div>
       <CoverChooser from={draft.startDate} to={draft.endDate} selected={draft.coverImageId} onChange={(value) => change('coverImageId', value)} onUnauthorized={onUnauthorized} />
       <label className="field handwriting-field"><span>Lời giới thiệu</span><textarea rows={3} maxLength={2000} value={draft.introduction} onChange={(event) => change('introduction', event.target.value)} /></label>
       <label className="field handwriting-field"><span>Tổng kết</span><textarea rows={4} maxLength={5000} value={draft.summary} onChange={(event) => change('summary', event.target.value)} /></label>
