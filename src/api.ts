@@ -134,6 +134,21 @@ export const dayTrailApi = {
     if (token) await saveSessionToken(token)
     return { user }
   },
+  async googleEnabled(signal?: AbortSignal) {
+    return (await apiRequest<{ enabled: boolean }>('/api/auth/google', { signal })).enabled
+  },
+  /** The address to open in a browser; `challenge` only for the phone app. */
+  googleStartUrl(challenge?: string) {
+    return `${apiBase}/api/auth/google/start${challenge ? `?challenge=${challenge}` : ''}`
+  },
+  googleAppStart() {
+    return jsonRequest<{ challenge: string; verifier: string }>('/api/auth/google/app/start', {})
+  },
+  async googleAppLogin(code: string, verifier: string) {
+    const { sessionToken: token, user } = await jsonRequest<LoginResponse>('/api/auth/google/app', { code, verifier })
+    if (token) await saveSessionToken(token)
+    return { user }
+  },
   async logout(signal?: AbortSignal) {
     await jsonRequest<void>('/api/auth/logout', {}, signal)
     await clearSessionToken()

@@ -1,5 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError, dayTrailApi, type DayTrailUser } from './api'
+import { GoogleButton } from './features/account/GoogleButton'
+import { takeGoogleError } from './features/account/googleError'
 import { passwordError } from './features/account/password'
 
 export type AuthMode = 'login' | 'register'
@@ -69,7 +71,7 @@ export function AuthPanel({ onAuthenticated, onForgotPassword, onModeChange, ses
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [formError, setFormError] = useState<string>()
+  const [formError, setFormError] = useState<string | undefined>(takeGoogleError)
   const [notice, setNotice] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
   const controllerRef = useRef<AbortController | undefined>(undefined)
@@ -230,6 +232,8 @@ export function AuthPanel({ onAuthenticated, onForgotPassword, onModeChange, ses
         {submitting ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
       </button>
     </form>
+
+    <GoogleButton disabled={submitting} onAuthenticated={onAuthenticated} onError={setFormError} />
 
     <p className="auth-alternate">
       {mode === 'login' ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}{' '}
