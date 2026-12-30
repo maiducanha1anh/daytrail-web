@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
 import { JournalEditor } from '../journals/JournalEditor'
+import { Memories } from './Memories'
 import { TodayOverview } from './TodayOverview'
 import { TaskCollection } from '../tasks/TaskCollection'
 import { TaskFormDialog, type TaskFormSaveResult } from '../tasks/TaskFormDialog'
@@ -8,9 +9,10 @@ import { formatLocalDate, todayKey } from '../tasks/date'
 import { useTaskDay } from '../tasks/useTaskDay'
 import { useResume } from '../../useResume'
 
-export function TodayPage({ onOpenCalendar, onOpenDay, onUnauthorized, registerNavigationGuard, requestNavigation }: {
+export function TodayPage({ onOpenCalendar, onOpenDay, onOpenMemory, onUnauthorized, registerNavigationGuard, requestNavigation }: {
   onOpenCalendar: () => void
   onOpenDay: (date: string) => void
+  onOpenMemory: (date: string) => void
   onUnauthorized: () => void
   registerNavigationGuard: GuardRegistrar
   requestNavigation: (next: () => void) => void
@@ -50,7 +52,7 @@ export function TodayPage({ onOpenCalendar, onOpenDay, onUnauthorized, registerN
     <header className="page-heading today-heading"><div><h1>Hôm nay</h1><p>{formatLocalDate(date)}</p></div><div className="page-heading-actions">{taskDay.refreshing && <span className="refresh-note">Đang cập nhật…</span>}<button className="primary-button compact" type="button" onClick={() => setCreating(true)}>＋ Công việc</button></div></header>
     {notice && <div className="form-message success" role="status">{notice}</div>}
 
-    <TodayOverview acceptTask={taskDay.acceptTask} date={date} loading={taskDay.loading} onOpenDay={onOpenDay} onUnauthorized={onUnauthorized} tasks={taskDay.tasks} />
+    <TodayOverview acceptTask={taskDay.acceptTask} date={date} failed={Boolean(taskDay.error)} loading={taskDay.loading} onOpenDay={onOpenDay} onUnauthorized={onUnauthorized} tasks={taskDay.tasks} />
 
     <div className="today-columns"><section className="content-card today-tasks-card" aria-labelledby="today-tasks-title">
       <div className="section-heading"><h2 id="today-tasks-title">Công việc</h2><span className="count-badge">{taskDay.tasks.length} việc</span></div>
@@ -71,6 +73,8 @@ export function TodayPage({ onOpenCalendar, onOpenDay, onUnauthorized, registerN
     </section>
 
     <JournalEditor key={date} date={date} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} /></div>
+
+    <Memories key={`memories-${date}`} date={date} onOpen={onOpenMemory} onUnauthorized={onUnauthorized} />
 
     <section className="content-card today-summary-card" aria-labelledby="summary-title">
       <div className="section-heading"><h2 id="summary-title">Tổng quan ngày</h2></div>

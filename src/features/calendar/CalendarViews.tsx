@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
 import { JournalEditor } from '../journals/JournalEditor'
 import { PrivateImage } from '../media/PrivateImage'
+import { MonthMoods } from '../moods/MonthMoods'
+import { MoodFace } from '../moods/MoodFace'
+import { moodLabel } from '../moods/moods'
+import { useMonthMoods } from '../moods/useMonthMoods'
 import { DayPhotos } from '../moments/DayPhotos'
 import { useDayCovers } from '../moments/useDayCovers'
 import { TaskCollection } from '../tasks/TaskCollection'
@@ -89,6 +93,7 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
   }, [month, year])
   const byDate = useMemo(() => summaryMap(summaries), [summaries])
   const photos = useDayCovers(`${year}-${String(month + 1).padStart(2, '0')}`, photoRevision, onUnauthorized)
+  const moods = useMonthMoods(`${year}-${String(month + 1).padStart(2, '0')}`, onUnauthorized)
   return <div className="calendar-view-stack month-calendar-split">
     <section className="content-card calendar-main-view" aria-labelledby="month-view-title">
       <h2 className="sr-only" id="month-view-title">{monthLabel(year, month)}</h2>
@@ -97,13 +102,16 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
       <div className="month-view-grid">{cells.map((cell) => {
         const summary = byDate.get(cell.key)
         const cover = cell.inMonth ? photos?.covers.get(cell.key) : undefined
+        const mood = cell.inMonth ? moods?.get(cell.key) : undefined
         const tasks = cell.inMonth && summary && summary.total > 0 ? summary : undefined
-        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => onSelectDate(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}`}>
+        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => onSelectDate(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}${mood ? `, tâm trạng: ${moodLabel(mood)}` : ''}`}>
           {cover && <PrivateImage className="month-day-photo" path={cover.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />}
           <span className="month-day-number">{cell.day}</span>
+          {mood && <MoodFace mood={mood} />}
           {tasks && <span className="month-day-meta">{cell.key > today ? <span>{tasks.total} việc</span> : <><span>{tasks.completed}/{tasks.total}</span><span>{tasks.completionPercentage}%</span></>}</span>}
         </button>
       })}</div>
+      {moods && <MonthMoods byDate={moods} />}
       {photos?.failed && <p className="field-help" role="status">Chưa tải được ảnh của tháng này.</p>}
     </section>
     <section className="content-card calendar-selected-day" aria-labelledby="month-selected-title">

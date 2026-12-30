@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
 import { confirmAction } from '../../confirm'
 import { isNativeApp } from '../../native/platform'
 import type { GuardRegistrar } from '../../navigation'
+import { MoodPicker } from '../moods/MoodPicker'
 import { MediaManager, type MediaManagerHandle } from '../media/MediaManager'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate } from '../tasks/date'
 import { useResume } from '../../useResume'
 import { journalApi } from './api'
+import { dropWaiting, holdDate, isUnreachable, JournalOwnerContext, keepWaiting, recentJournal, rememberJournal, waitingJournal } from './offline'
 import type { Journal } from './types'
 
 const CONTENT_MAX_LENGTH = 20_000
 const STALE_AFTER_MS = 5 * 60_000
+const RETRY_MS = 20_000
+const CHANGED_ELSEWHERE = 'Nhật ký trên máy chủ đã thay đổi hoặc bị xóa ở nơi khác. Bản nháp của bạn chưa bị mất.'
 
 type BusyState = 'saving' | 'deleting'
 type ConflictState = {
@@ -37,18 +41,24 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   onUnauthorized: (message?: string) => void
   registerNavigationGuard: GuardRegistrar
 }) {
+  const owner = useContext(JournalOwnerContext)
   const [journal, setJournal] = useState<Journal | null | undefined>(undefined)
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<BusyState>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  // The server could not be reached, so its version of this day may be unknown.
+  const [offline, setOffline] = useState(false)
+  // Text kept on this device until it reaches the server.
+  const [waiting, setWaiting] = useState<string>()
   const [conflict, setConflict] = useState<ConflictState>()
   const [conflictLoading, setConflictLoading] = useState(false)
   const [pendingAction, setPendingAction] = useState<(() => void) | undefined>()
   const [mediaCount, setMediaCount] = useState(0)
   const [mediaBusy, setMediaBusy] = useState(false)
   const journalRef = useRef<Journal | null | undefined>(undefined)
+  const draftRef = useRef('')
   const mediaRef = useRef<MediaManagerHandle>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const loadControllerRef = useRef<AbortController | undefined>(undefined)
@@ -57,11 +67,79 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   const requestIdRef = useRef(0)
 
   const dirty = journal !== undefined && draft !== (journal?.content ?? '')
+  // Leaving is safe once the text is on the server or kept on this device.
+  const unsaved = dirty && draft !== waiting
+  useEffect(() => { draftRef.current = draft }, [draft])
+  useEffect(() => holdDate(date), [date])
 
   const replaceJournal = useCallback((next: Journal | null) => {
     journalRef.current = next
     setJournal(next)
   }, [])
+
+  const startConflict = useCallback((message: string) => {
+    setConflict({ latest: journalRef.current ?? null, latestLoaded: false, message })
+    setError('')
+    setNotice('')
+  }, [])
+
+  const send = useCallback(async (text: string, version: number | null) => {
+    mutationControllerRef.current?.abort()
+    const controller = new AbortController()
+    mutationControllerRef.current = controller
+    setBusy('saving')
+    setError('')
+    setNotice('')
+    // Kept first, so closing the app halfway loses nothing.
+    const kept = keepWaiting(owner, date, { content: text, version })
+    try {
+      const result = await journalApi.save(date, text, version, controller.signal)
+      dropWaiting(owner, date)
+      if (!result.journal) throw new Error('Máy chủ không trả nhật ký sau khi lưu.')
+      rememberJournal(owner, date, result.journal)
+      if (controller.signal.aborted) return false
+      replaceJournal(result.journal)
+      setDraft(result.journal.content)
+      setWaiting(undefined)
+      setOffline(false)
+      setNotice('Đã lưu nhật ký.')
+      return true
+    } catch (caught) {
+      if (controller.signal.aborted) return false
+      if (caught instanceof ApiError && caught.status === 401) {
+        onUnauthorized('Phiên đăng nhập đã hết hạn. Nhật ký vẫn được giữ trên máy này và sẽ được gửi sau khi bạn đăng nhập lại.')
+      } else if (caught instanceof ApiError && (caught.status === 409 || (caught.status === 404 && version !== null))) {
+        startConflict(CHANGED_ELSEWHERE)
+      } else if (kept && isUnreachable(caught)) {
+        setWaiting(text)
+        setNotice('Chưa kết nối được. Nhật ký đã được giữ trên máy này và sẽ tự gửi khi có mạng.')
+        return true
+      } else {
+        dropWaiting(owner, date)
+        setWaiting(undefined)
+        setError(journalErrorMessage(caught, 'save'))
+      }
+      return false
+    } finally {
+      if (!controller.signal.aborted) setBusy(undefined)
+    }
+  }, [date, onUnauthorized, owner, replaceJournal, startConflict])
+
+  /** Brings the text here together with what the server has, after the server answered. */
+  const settle = useCallback((server: Journal | null, text: string, base: number | null, sendNow: boolean) => {
+    rememberJournal(owner, date, server)
+    replaceJournal(server)
+    setOffline(false)
+    setDraft(text)
+    if (text === (server?.content ?? '')) {
+      dropWaiting(owner, date)
+      setWaiting(undefined)
+      setNotice('')
+    } else if ((server?.version ?? null) !== base) {
+      setConflict({ latest: server, latestLoaded: true, message: CHANGED_ELSEWHERE })
+      setNotice('')
+    } else if (sendNow) void send(text, base)
+  }, [date, owner, replaceJournal, send])
 
   const loadJournal = useCallback(async () => {
     loadControllerRef.current?.abort()
@@ -75,12 +153,26 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     try {
       const result = await journalApi.get(date, controller.signal)
       if (controller.signal.aborted || requestId !== requestIdRef.current) return
-      replaceJournal(result.journal)
-      setDraft(result.journal?.content ?? '')
+      const kept = waitingJournal(owner, date)
+      if (kept) {
+        setWaiting(kept.content)
+        settle(result.journal, kept.content, kept.version, true)
+      } else settle(result.journal, result.journal?.content ?? '', result.journal?.version ?? null, false)
     } catch (caught) {
       if (controller.signal.aborted || requestId !== requestIdRef.current) return
       if (caught instanceof ApiError && caught.status === 401) {
         onUnauthorized('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.')
+        return
+      }
+      if (isUnreachable(caught)) {
+        const kept = waitingJournal(owner, date)
+        const recent = recentJournal(owner, date) ?? null
+        const base = !kept || kept.version === (recent?.version ?? null) ? recent
+          : kept.version === null ? null : { content: '', createdAt: '', date, updatedAt: '', version: kept.version }
+        replaceJournal(base)
+        setDraft(kept?.content ?? base?.content ?? '')
+        setWaiting(kept?.content)
+        setOffline(true)
         return
       }
       journalRef.current = undefined
@@ -89,7 +181,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     } finally {
       if (!controller.signal.aborted && requestId === requestIdRef.current) setLoading(false)
     }
-  }, [date, onUnauthorized, replaceJournal])
+  }, [date, onUnauthorized, owner, replaceJournal, settle])
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadJournal(), 0)
@@ -107,15 +199,41 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     if (hiddenMs > STALE_AFTER_MS && !dirty && !busy && !mediaBusy && !conflict && !pendingAction) void loadJournal()
   })
 
+  // Without a connection, keep asking quietly; then send what was saved and compare what was not.
+  const idle = !busy && !mediaBusy && !conflict && !pendingAction && !loading
+  const reconnect = useCallback(async () => {
+    if (!navigator.onLine) return
+    const controller = new AbortController()
+    conflictControllerRef.current?.abort()
+    conflictControllerRef.current = controller
+    try {
+      const { journal: server } = await journalApi.get(date, controller.signal)
+      if (controller.signal.aborted) return
+      const base = journalRef.current ?? null
+      const text = draftRef.current
+      if (text === (base?.content ?? '')) settle(server, server?.content ?? '', server?.version ?? null, false)
+      else settle(server, text, base?.version ?? null, text === waiting)
+    } catch (caught) {
+      if (!controller.signal.aborted && caught instanceof ApiError && caught.status === 401) onUnauthorized('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.')
+    }
+  }, [date, onUnauthorized, settle, waiting])
   useEffect(() => {
-    if (!dirty) return
+    if (!idle || (!offline && waiting === undefined)) return
+    const retry = () => void reconnect()
+    const timer = window.setInterval(retry, RETRY_MS)
+    window.addEventListener('online', retry)
+    return () => { window.clearInterval(timer); window.removeEventListener('online', retry) }
+  }, [idle, offline, reconnect, waiting])
+
+  useEffect(() => {
+    if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [unsaved])
 
   const continuePending = useCallback(() => {
     const action = pendingAction
@@ -128,20 +246,14 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
       if (mediaRef.current) mediaRef.current.requestLeave(next)
       else next()
     }
-    if (!dirty) {
+    if (!unsaved) {
       continueThroughMedia()
       return
     }
     setPendingAction(() => continueThroughMedia)
-  }, [dirty])
+  }, [unsaved])
 
   useEffect(() => registerNavigationGuard(requestAction), [registerNavigationGuard, requestAction])
-
-  function startConflict(message: string) {
-    setConflict({ latest: journalRef.current ?? null, latestLoaded: false, message })
-    setError('')
-    setNotice('')
-  }
 
   const saveDraft = useCallback(async () => {
     if (busy || mediaBusy || journal === undefined || conflict) return false
@@ -155,34 +267,8 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
       return false
     }
 
-    mutationControllerRef.current?.abort()
-    const controller = new AbortController()
-    mutationControllerRef.current = controller
-    setBusy('saving')
-    setError('')
-    setNotice('')
-    try {
-      const result = await journalApi.save(date, draft, journal?.version ?? null, controller.signal)
-      if (controller.signal.aborted) return false
-      if (!result.journal) throw new Error('Máy chủ không trả nhật ký sau khi lưu.')
-      replaceJournal(result.journal)
-      setDraft(result.journal.content)
-      setNotice('Đã lưu nhật ký.')
-      return true
-    } catch (caught) {
-      if (controller.signal.aborted) return false
-      if (caught instanceof ApiError && caught.status === 401) {
-        onUnauthorized('Phiên đăng nhập đã hết hạn. Nhật ký chưa được lưu.')
-      } else if (caught instanceof ApiError && (caught.status === 409 || (caught.status === 404 && journal !== null))) {
-        startConflict('Nhật ký trên máy chủ đã thay đổi hoặc bị xóa ở nơi khác. Bản nháp của bạn chưa bị mất.')
-      } else {
-        setError(journalErrorMessage(caught, 'save'))
-      }
-      return false
-    } finally {
-      if (!controller.signal.aborted) setBusy(undefined)
-    }
-  }, [busy, conflict, date, draft, journal, mediaBusy, mediaCount, onUnauthorized, replaceJournal])
+    return send(draft, journal?.version ?? null)
+  }, [busy, conflict, draft, journal, mediaBusy, mediaCount, send])
 
   const acceptMediaVersion = useCallback((version: number | null) => {
     const current = journalRef.current
@@ -205,11 +291,11 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   }, [continuePending, saveDraft])
 
   const discardThenContinue = useCallback(() => {
-    setDraft(journalRef.current?.content ?? '')
+    setDraft(waiting ?? journalRef.current?.content ?? '')
     setError('')
     setConflict(undefined)
     continuePending()
-  }, [continuePending])
+  }, [continuePending, waiting])
 
   const deleteCurrentJournal = useCallback(async () => {
     const current = journalRef.current
@@ -223,8 +309,11 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     setNotice('')
     try {
       await journalApi.delete(date, current.version, controller.signal)
+      dropWaiting(owner, date)
+      rememberJournal(owner, date, null)
       if (controller.signal.aborted) return
       replaceJournal(null)
+      setWaiting(undefined)
       setDraft('')
       setConflict(undefined)
       setNotice('Đã xóa nhật ký.')
@@ -241,7 +330,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     } finally {
       if (!controller.signal.aborted) setBusy(undefined)
     }
-  }, [busy, date, onUnauthorized, replaceJournal])
+  }, [busy, date, onUnauthorized, owner, replaceJournal, startConflict])
 
   const requestDelete = useCallback(() => requestAction(() => void deleteCurrentJournal()), [deleteCurrentJournal, requestAction])
 
@@ -293,6 +382,8 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   async function useLatestVersion() {
     if (!conflict?.latestLoaded) return
     if (!await confirmAction('Dùng bản mới nhất sẽ bỏ bản nháp đang viết. Bạn có chắc chắn?', 'Bỏ bản nháp')) return
+    dropWaiting(owner, date)
+    setWaiting(undefined)
     setDraft(conflict.latest?.content ?? '')
     setConflict(undefined)
     setError('')
@@ -307,25 +398,27 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     window.setTimeout(() => textareaRef.current?.focus(), 0)
   }
 
-  const statusText = loading ? 'Đang tải…' : busy === 'saving' ? 'Đang lưu…' : busy === 'deleting' ? 'Đang xóa…' : dirty ? 'Chưa lưu' : journal ? 'Đã lưu' : 'Chưa có nhật ký'
+  const statusText = loading ? 'Đang tải…' : busy === 'saving' ? 'Đang lưu…' : busy === 'deleting' ? 'Đang xóa…' : unsaved ? 'Chưa lưu' : waiting !== undefined ? 'Chờ gửi' : offline ? 'Mất kết nối' : journal ? 'Đã lưu' : 'Chưa có nhật ký'
   const showCharacterCount = draft.length >= CONTENT_MAX_LENGTH * 0.9
 
   return <section className="content-card journal-card" aria-labelledby={`journal-title-${date}`}>
     <div className="section-heading journal-heading">
       <div><h2 id={`journal-title-${date}`}>Nhật ký</h2><p>{formatLocalDate(date)}</p></div>
-      <span className={`journal-status${dirty ? ' is-dirty' : ''}`} aria-live="polite">{statusText}</span>
+      <span className={`journal-status${dirty || offline ? ' is-dirty' : ''}`} aria-live="polite">{statusText}</span>
     </div>
+    <MoodPicker date={date} onUnauthorized={onUnauthorized} />
     {loading && <div className="loading-panel compact" role="status">Đang tải nhật ký…</div>}
     {!loading && journal === undefined && <div className="error-panel" role="alert">
       <p>{error}</p><button className="secondary-button" type="button" onClick={() => void loadJournal()}>Thử lại</button>
     </div>}
     {!loading && journal !== undefined && <>
-      {!journal && !draft && <p className="journal-empty">Chưa có nhật ký cho ngày này.</p>}
+      {offline && <p className="form-message" role="status">Chưa kết nối được với DayTrail. Bạn vẫn viết và bấm lưu được, nhật ký sẽ tự gửi khi có mạng. Ảnh cần có mạng để thêm.{!journal && waiting === undefined && ' Nếu ngày này đã có nhật ký, bạn sẽ được đối chiếu trước khi gửi.'}</p>}
+      {!journal && !draft && !offline && <p className="journal-empty">Chưa có nhật ký cho ngày này.</p>}
       <label className="field journal-field"><span>Nội dung nhật ký</span>
         <textarea ref={textareaRef} value={draft} maxLength={CONTENT_MAX_LENGTH} rows={7} disabled={Boolean(busy)} placeholder="Viết lại điều bạn muốn ghi nhớ trong ngày…" onChange={(event) => { setDraft(event.target.value); setError(''); setNotice('') }} />
       </label>
       {showCharacterCount && <div className="journal-meta"><span>{draft.length.toLocaleString('vi-VN')} / {CONTENT_MAX_LENGTH.toLocaleString('vi-VN')} ký tự</span></div>}
-      <MediaManager
+      {!offline && <MediaManager
         ref={mediaRef}
         owner={{ type: 'journal', date, journalVersion: journal?.version ?? null }}
         disabled={Boolean(busy) || Boolean(conflict)}
@@ -335,7 +428,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
         onJournalRefresh={refreshJournalForMedia}
         onJournalVersionChange={acceptMediaVersion}
         onUnauthorized={onUnauthorized}
-      />
+      />}
       {error && <p className="form-message error" role="alert">{error}</p>}
       {notice && <p className="form-message success" role="status">{notice}</p>}
       {conflict && <div className="journal-conflict" role="alert">
@@ -355,8 +448,8 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
         </>}
       </div>}
       <div className="journal-actions">
-        {journal && <button className="danger-button" type="button" disabled={Boolean(busy)} onClick={requestDelete}>Xóa nhật ký</button>}
-        <button className="primary-button" type="button" disabled={Boolean(busy) || mediaBusy || !dirty || Boolean(conflict)} onClick={() => void saveDraft()}>{busy === 'saving' ? 'Đang lưu…' : 'Lưu nhật ký'}</button>
+        {journal && !offline && <button className="danger-button" type="button" disabled={Boolean(busy)} onClick={requestDelete}>Xóa nhật ký</button>}
+        <button className="primary-button" type="button" disabled={Boolean(busy) || mediaBusy || !dirty || Boolean(conflict)} onClick={() => void saveDraft()}>{busy === 'saving' ? 'Đang lưu…' : dirty && !unsaved ? 'Gửi lại' : 'Lưu nhật ký'}</button>
       </div>
     </>}
     {pendingAction && <DialogFrame labelledBy="journal-unsaved-title" onClose={() => setPendingAction(undefined)}>

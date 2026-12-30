@@ -50,7 +50,7 @@ function WeekStrip({ date, onOpenDay, onUnauthorized }: { date: string; onOpenDa
   })}</div>
 }
 
-function NextTask({ acceptTask, loading, onUnauthorized, tasks }: { acceptTask: (task: Task) => void; loading: boolean; onUnauthorized: () => void; tasks: Task[] }) {
+function NextTask({ acceptTask, failed, loading, onUnauthorized, tasks }: { acceptTask: (task: Task) => void; failed: boolean; loading: boolean; onUnauthorized: () => void; tasks: Task[] }) {
   const [now, setNow] = useState(() => new Date())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
@@ -80,7 +80,8 @@ function NextTask({ acceptTask, loading, onUnauthorized, tasks }: { acceptTask: 
 
   return <section className="next-task" aria-label="Việc tiếp theo" aria-busy={loading}>
     <svg className="next-task-art" viewBox="0 0 64 64" aria-hidden="true"><circle cx="41" cy="22" r="8.5" fill="#f2b84b" /><Trail /></svg>
-    {!loading && (task ? <div>
+    {!loading && failed && tasks.length === 0 && <div><p>Chưa có kết nối</p><h2>Chưa tải được công việc</h2><p>Bạn vẫn viết nhật ký được ở bên dưới.</p></div>}
+    {!loading && !(failed && tasks.length === 0) && (task ? <div>
       <p>{running ? `Đang diễn ra, còn ${timeUntil(task.endTime, now)}` : `Tiếp theo, sau ${timeUntil(task.startTime, now)}`}</p>
       <h2>{task.name}</h2>
       <p>{task.startTime} đến {task.endTime}{task.group ? ` · ${task.group}` : ''}</p>
@@ -94,16 +95,17 @@ function NextTask({ acceptTask, loading, onUnauthorized, tasks }: { acceptTask: 
   </section>
 }
 
-export function TodayOverview({ acceptTask, date, loading, onOpenDay, onUnauthorized, tasks }: {
+export function TodayOverview({ acceptTask, date, failed, loading, onOpenDay, onUnauthorized, tasks }: {
   acceptTask: (task: Task) => void
   date: string
+  failed: boolean
   loading: boolean
   onOpenDay: (date: string) => void
   onUnauthorized: () => void
   tasks: Task[]
 }) {
   return <div className="today-overview">
-    <NextTask acceptTask={acceptTask} loading={loading} onUnauthorized={onUnauthorized} tasks={tasks} />
+    <NextTask acceptTask={acceptTask} failed={failed} loading={loading} onUnauthorized={onUnauthorized} tasks={tasks} />
     <WeekStrip date={date} onOpenDay={onOpenDay} onUnauthorized={onUnauthorized} />
   </div>
 }

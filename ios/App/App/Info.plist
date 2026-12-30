@@ -56,6 +56,8 @@
 	</dict>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>DayTrail đặt báo thức cho những lời nhắc bạn chọn kêu như báo thức.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>DayTrail dùng Face ID để mở khóa ứng dụng khi bạn bật khóa.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>DayTrail dùng máy ảnh để bạn chụp khoảnh khắc và ảnh cho nhật ký, công việc.</string>
 	<key>NSMicrophoneUsageDescription</key>

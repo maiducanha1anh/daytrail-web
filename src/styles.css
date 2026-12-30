@@ -660,7 +660,7 @@ footer { margin-top: auto; padding-top: 48px; color: #636d67; font-size: 12px; }
 .calendar-controls, .journey-controls { border-radius: 10px; }
 .calendar-view-switch { border-color: var(--color-border); }
 .calendar-view-switch button.active { color: #203a2f; background: var(--color-sage); }
-.month-view-grid button.selected, .month-grid button.selected { background: var(--color-sage); }
+.month-view-grid button.selected, .month-grid button.selected { color: #173329; background: var(--color-sage); }
 .month-view-grid button.today, .month-grid button.today { box-shadow: inset 0 0 0 2px #779165; }
 .month-calendar-split { grid-template-columns: minmax(0, 1.55fr) minmax(360px, .72fr); align-items: start; }
 .month-calendar-split .calendar-main-view,
@@ -1071,3 +1071,44 @@ body::before { content: ""; position: fixed; z-index: 30; inset: 0 0 auto; heigh
   .profile-page .profile-title-row h1 { font-size: 30px; white-space: nowrap; }
   .profile-view-switch { width: 100%; }
 }
+
+/* Search, moods, memories and the app lock */
+.header-buttons { display: flex; align-items: center; gap: 4px; }
+.header-search { color: var(--color-forest); }
+.header-search svg { width: 23px; height: 23px; }
+.search-field input { width: 100%; }
+.search-results { display: grid; gap: 18px; min-height: 180px; margin-top: 14px; align-content: start; }
+.search-results section { display: grid; gap: 8px; min-width: 0; }
+.search-results h3 { margin: 0; font-size: 15px; }
+.search-results button { display: grid; gap: 4px; min-width: 0; padding: 11px 13px; border: 1px solid var(--color-border); border-radius: 11px; color: var(--color-forest); background: var(--color-paper); font-size: 15px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.search-results button:hover { background: #f4f8f3; }
+.search-results small { color: var(--color-muted); font-size: 13px; }
+.search-results mark { border-radius: 3px; color: #234438; background: #f2d28d; }
+.mood-picker { display: grid; gap: 8px; margin-bottom: 16px; }
+.mood-picker > span { font-size: 14px; font-weight: 700; }
+.mood-picker > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; max-width: 420px; }
+.mood-picker button { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 62px; padding: 7px 2px; border: 1px solid transparent; border-radius: 11px; color: var(--color-muted); background: transparent; cursor: pointer; }
+.mood-picker button:hover:not(:disabled) { background: #eef3e9; }
+.mood-picker button[aria-pressed="true"] { border-color: #9ebd91; color: var(--color-forest); background: var(--color-sage); font-weight: 700; }
+.mood-picker .mood-face { width: 30px; height: 30px; }
+.mood-picker small { font-size: 12px; line-height: 1.25; text-align: center; }
+.mood-face { flex: none; width: 20px; height: 20px; }
+.month-view-grid .mood-face { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; }
+@media (max-width: 520px) {
+  .month-view-grid .mood-face { top: 3px; right: 2px; width: 15px; height: 15px; }
+  .month-view-grid button.has-photo .month-day-number { padding: 1px 4px; margin-left: -4px; }
+}
+.month-moods { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; color: var(--color-muted); font-size: 14px; }
+.month-moods strong { color: var(--color-forest); }
+.month-moods span:not(.sr-only) { display: inline-flex; align-items: center; gap: 6px; }
+.memories-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: 14px; overflow-x: auto; padding-bottom: 4px; }
+.memories-list > div { min-width: 0; }
+.memories-list .eyebrow { margin: 0 0 8px; }
+.profile-page .theme-switch { display: grid; margin-top: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 360px; }
+.theme-switch button { min-height: 44px; font-size: 14px; }
+.app-lock { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 28px; outline: none; color: var(--color-forest); background: var(--color-canvas); text-align: center; }
+.app-lock .mark { width: 76px; height: 76px; border-radius: 22px; }
+.app-lock h1 { margin: 0; font-size: 24px; }
+.app-lock p { max-width: 320px; margin: 0; color: var(--color-muted); line-height: 1.55; }
+.app-lock .primary-button { min-width: 200px; }
+.app-covered body::after { content: ""; position: fixed; inset: 0; z-index: 110; background: var(--color-canvas); }

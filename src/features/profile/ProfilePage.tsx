@@ -7,7 +7,9 @@ import { PrivateImage } from '../media/PrivateImage'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { isNativeApp } from '../../native/platform'
 import { profileApi } from './api'
+import { LockPanel } from './LockPanel'
 import { NotificationPanel } from './NotificationPanel'
+import { ThemePanel } from './ThemePanel'
 import type { Profile, ProfileDraft, ProfileImage } from './types'
 
 const limits = { displayName: 80, tagline: 160, about: 3_000, aspiration: 2_000, caption: 200 }
@@ -258,6 +260,8 @@ export function ProfilePage({ user, loggingOut, logoutError, onCredentialsChange
     {editing && draft.decorations.length < 4 && <label className="profile-add-photo">＋ Thêm ảnh trang trí ({draft.decorations.length}/4)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading > 0} onChange={(event) => { void upload(event.target.files?.[0], 'decoration'); event.currentTarget.value = '' }} /></label>}
     {uploading > 0 && <p className="profile-upload-status" role="status">Đang xử lý ảnh riêng tư…</p>}
     {settings && <div className="settings-panels">
+    <ThemePanel />
+    {isNativeApp && <LockPanel />}
     {isNativeApp && <NotificationPanel />}
     <AccountPanel blocked={blocked} onCredentialsChanged={onCredentialsChanged} user={user} />
     <DataExportPanel blocked={blocked} onUnauthorized={onUnauthorized} />

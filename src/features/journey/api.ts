@@ -4,6 +4,7 @@ import type {
   JourneyDayResponse,
   JourneyDaysResponse,
   JourneyHighlight,
+  JourneyMemory,
   JourneyMonthResponse,
   JourneyPhase,
   JourneyPhaseInput,
@@ -28,6 +29,9 @@ export const journeyApi = {
   },
   day(date: string, signal?: AbortSignal) {
     return apiRequest<JourneyDayResponse>(`/api/journey/days/${encodeURIComponent(date)}`, { signal })
+  },
+  memories(date: string, signal?: AbortSignal) {
+    return apiRequest<{ memories: JourneyMemory[] }>(`/api/journey/memories/${encodeURIComponent(date)}`, { signal })
   },
   updateAlbum(year: number, month: number, title: string, coverImageId: string | null, signal?: AbortSignal) {
     return apiRequest<JourneyMonthResponse>(`/api/journey/albums/${year}/${month}`, {

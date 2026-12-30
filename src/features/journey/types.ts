@@ -21,6 +21,9 @@ export type JourneyDayCard = {
   journalId: string | null
 }
 
+/** A day in the past with the same date as today. */
+export type JourneyMemory = JourneyDayCard & { monthsAgo: number }
+
 export type JourneyAlbum = {
   coverImage: MediaAsset | null
   coverSource: 'manual' | 'automatic' | 'none'

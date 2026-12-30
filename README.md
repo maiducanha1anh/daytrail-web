@@ -32,6 +32,12 @@ Mở `http://localhost:5173`. `VITE_API_BASE_URL` mặc định là `http://loca
 - Trong **Lịch**: chuyển giữa Năm/Tháng/Tuần/Ngày; tạo công việc một lần hoặc lặp ngày/tuần/tháng; sửa, chuyển ngày và xóa đúng một lần thực hiện.
 - Trong **Hôm nay**: mở chi tiết để lưu note và đánh dấu hoàn thành; tổng quan cập nhật theo dữ liệu backend.
 - Trong **Hôm nay** hoặc chế độ **Ngày** của Lịch: viết, sửa và xóa nhật ký theo ngày. DayTrail không tự lưu; khi đổi màn hình với bản nháp chưa lưu, ứng dụng hỏi lưu, bỏ thay đổi hoặc tiếp tục chỉnh.
+- Khi mất mạng: bấm **Lưu nhật ký** sẽ giữ nội dung trên máy và tự gửi khi có mạng lại. Nếu ngày đó đã được sửa ở nơi khác, DayTrail cho đối chiếu hai bản trước khi gửi.
+- Chọn **Tâm trạng** ngay trên nhật ký; Lịch tháng hiện khuôn mặt của từng ngày và tổng số ngày mỗi loại.
+- Nút kính lúp tìm trong nhật ký và công việc; gõ không dấu vẫn tìm được chữ có dấu.
+- **Ngày này trước đây** ở Hôm nay hiện lại nhật ký và ảnh cùng ngày của tháng trước, sáu tháng trước và các năm trước.
+- **Góc của mình › Cài đặt › Giao diện**: theo máy, sáng hoặc tối. Màu tối được `dark-theme.ts` tính từ màu sáng lúc build, nên chỉ cần viết CSS cho giao diện sáng.
+- Trên app: **Khóa ứng dụng** bằng Face ID, vân tay hoặc mật mã máy.
 
 Nếu frontend báo mất kết nối, mở `http://localhost:4000/api/health` và `http://localhost:4000/api/ready`. Header chỉ hiện **Dữ liệu sẵn sàng** khi cả API và MongoDB đều hoạt động; **Dữ liệu gián đoạn** nghĩa API còn chạy nhưng `/ready` đang 503. Nếu một endpoint không trả HTTP 200, xử lý backend theo `C:\daytrail-api\docs\OPERATIONS.md` trước.
 

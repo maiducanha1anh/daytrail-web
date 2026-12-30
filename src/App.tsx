@@ -9,6 +9,7 @@ import { ApiError, dayTrailApi, type DayTrailUser } from './api'
 import { AccountLinkPanel, type AccountLink } from './features/account/AccountLinkPanel'
 import { ForgotPasswordPanel } from './features/account/ForgotPasswordPanel'
 import { CalendarPage } from './features/calendar/CalendarPage'
+import { forgetRecentJournals, JournalOwnerContext, sendWaiting, waitingDates } from './features/journals/offline'
 import { JourneyPage } from './features/journey/JourneyPage'
 import { CameraScreen } from './features/moments/CameraScreen'
 import { MomentComposer } from './features/moments/MomentComposer'
@@ -17,9 +18,14 @@ import { PrivateImage } from './features/media/PrivateImage'
 import { profileApi } from './features/profile/api'
 import { ProfilePage } from './features/profile/ProfilePage'
 import type { Profile } from './features/profile/types'
+import { SearchDialog } from './features/search/SearchDialog'
+import { confirmAction } from './confirm'
+import { AppLock } from './native/AppLock'
 import { takePhoto } from './native/camera'
+import { lastUser, rememberUser } from './native/lastUser'
 import { isNativeApp } from './native/platform'
 import { onReminderOpened, setReminder } from './native/reminder'
+import { clearSessionToken } from './native/session'
 import { clearTaskReminders } from './native/taskReminders'
 import { useTaskReminders } from './native/useTaskReminders'
 import { Logo } from './Logo'
@@ -211,7 +217,8 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   const [newPhoto, setNewPhoto] = useState<{ clip?: File; file: File; fromCamera: boolean; key: number }>()
   const [cameraOpen, setCameraOpen] = useState(false)
   const [momentRevision, setMomentRevision] = useState(0)
-  const [toast, setToast] = useState<{ canOpen: boolean; text: string }>()
+  const [toast, setToast] = useState<{ open?: () => void; text: string }>()
+  const [searching, setSearching] = useState(false)
   useTaskReminders()
   const navigationGuardsRef = useRef(new Set<NavigationGuard>())
 
@@ -255,7 +262,8 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   const goBackRef = useRef<() => void>(() => undefined)
   useEffect(() => {
     goBackRef.current = () => {
-      if (document.querySelector('[role="dialog"], .confirm-panel')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      if (document.querySelector('.app-lock')) void NativeApp.minimizeApp()
+      else if (document.querySelector('[role="dialog"], .confirm-panel')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       else if (section !== 'Hôm nay') selectSection('Hôm nay')
       else void NativeApp.minimizeApp()
     }
@@ -295,14 +303,14 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
       const file = await takePhoto()
       if (file) setNewPhoto({ file, fromCamera: true, key: Date.now() })
     } catch {
-      setToast({ canOpen: false, text: 'Chưa mở được máy ảnh. Hãy kiểm tra quyền máy ảnh của DayTrail.' })
+      setToast({ text: 'Chưa mở được máy ảnh. Hãy kiểm tra quyền máy ảnh của DayTrail.' })
     }
   }
 
   function momentSaved() {
     setNewPhoto(undefined)
     setMomentRevision((value) => value + 1)
-    setToast({ canOpen: section !== 'Khoảnh khắc', text: 'Đã lưu khoảnh khắc.' })
+    setToast({ open: section === 'Khoảnh khắc' ? undefined : () => selectSection('Khoảnh khắc'), text: 'Đã lưu khoảnh khắc.' })
   }
 
   function openDayInCalendar(date: string) {
@@ -312,6 +320,31 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     })
   }
 
+  function openMemory(date: string) {
+    requestNavigation(() => {
+      window.history.replaceState(null, '', `#journey?view=day&date=${date}`)
+      setSection('Hành trình')
+    })
+  }
+
+  // Send journals that were saved without a connection, as soon as there is one.
+  const openDayRef = useRef(openDayInCalendar)
+  useEffect(() => { openDayRef.current = openDayInCalendar })
+  const deliver = useCallback(() => {
+    if (!navigator.onLine || waitingDates(user.id).length === 0) return
+    void sendWaiting(user.id).then(({ conflicts, sent }) => {
+      const [date] = conflicts
+      if (date) setToast({ open: () => openDayRef.current(date), text: 'Có nhật ký viết lúc mất mạng cần bạn đối chiếu.' })
+      else if (sent > 0) setToast({ text: 'Đã gửi nhật ký viết lúc mất mạng.' })
+    })
+  }, [user.id])
+  useEffect(() => {
+    const timer = window.setTimeout(deliver, 0)
+    window.addEventListener('online', deliver)
+    return () => { window.clearTimeout(timer); window.removeEventListener('online', deliver) }
+  }, [deliver])
+  useResume(deliver)
+
   const handleProfileSaved = useCallback((nextProfile: Profile) => {
     setProfile(nextProfile)
     if (nextProfile.displayName !== user.displayName) {
@@ -319,6 +352,9 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     }
   }, [onUserChanged, user])
 
+  const searchButton = <button className="header-avatar-button header-search" type="button" onClick={() => setSearching(true)} aria-label="Tìm kiếm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+  </button>
   const profileButton = <button className="header-avatar-button" type="button" onClick={() => selectSection('Hồ sơ')} aria-label="Mở Góc của mình" aria-current={section === 'Hồ sơ' ? 'page' : undefined}>
     {profile?.avatar ? <PrivateImage className="header-avatar" path={profile.avatar.thumbnailUrl} alt="Ảnh đại diện" onUnauthorized={onSessionExpired} showRetry={false} /> : <span className="header-avatar header-avatar-fallback" aria-hidden="true">{user.displayName.trim().charAt(0).toUpperCase()}</span>}
   </button>
@@ -326,15 +362,16 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item, index) => <Fragment key={item}>{isNativeApp && index === sections.length / 2 && <button className="capture-button" type="button" onClick={captureMoment} aria-label="Chụp khoảnh khắc"><TabIcon name="Chụp" /></button>}<button type="button" className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}><TabIcon name={item} />{item}</button></Fragment>)}</nav>
 
   return <main className="app product-app">
-    <BrandHeader navigation={navigation} actions={profileButton} />
-    {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onOpenDay={openDayInCalendar} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
+    <BrandHeader navigation={navigation} actions={<div className="header-buttons">{searchButton}{profileButton}</div>} />
+    {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onOpenDay={openDayInCalendar} onOpenMemory={openMemory} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
     {section === 'Lịch' && <CalendarPage momentRevision={momentRevision} key={calendarJournalTarget?.key ?? 'calendar'} initialJournalDate={calendarJournalTarget?.date} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
     {section === 'Khoảnh khắc' && <MomentsPage revision={momentRevision} onPhotoChosen={(file) => setNewPhoto({ file, fromCamera: false, key: Date.now() })} onUnauthorized={onSessionExpired} />}
     {section === 'Hành trình' && <JourneyPage onEditJournal={openDayInCalendar} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
     {section === 'Hồ sơ' && <ProfilePage user={user} loggingOut={loggingOut} logoutError={logoutError} onCredentialsChanged={onCredentialsChanged} onLogout={() => requestNavigation(onLogout)} onProfileSaved={handleProfileSaved} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
+    {searching && <SearchDialog onClose={() => setSearching(false)} onOpenDay={(date) => { setSearching(false); openDayInCalendar(date) }} onUnauthorized={onSessionExpired} />}
     {newPhoto && <MomentComposer key={newPhoto.key} clip={newPhoto.clip} file={newPhoto.file} onClose={() => setNewPhoto(undefined)} onRetake={newPhoto.fromCamera ? captureMoment : undefined} onSaved={momentSaved} onUnauthorized={onSessionExpired} />}
     {cameraOpen && <CameraScreen onCapture={(capture) => { setCameraOpen(false); setNewPhoto({ ...capture, fromCamera: true, key: Date.now() }) }} onClose={() => setCameraOpen(false)} onUsePhoneCamera={() => void openPhoneCamera()} />}
-    {toast && <div className="moment-toast" role="status"><span>{toast.text}</span>{toast.canOpen && <button type="button" onClick={() => { setToast(undefined); selectSection('Khoảnh khắc') }}>Xem</button>}</div>}
+    {toast && <div className="moment-toast" role="status"><span>{toast.text}</span>{toast.open && <button type="button" onClick={() => { setToast(undefined); toast.open?.() }}>Xem</button>}</div>}
     <Footer />
   </main>
 }
@@ -346,16 +383,23 @@ function Footer() {
 export function App() {
   const [accountLink, setAccountLink] = useState<AccountLink | undefined>(() => initialAccountLink())
   const [openRecovery, setOpenRecovery] = useState(false)
-  const [session, setSession] = useState<SessionState>({ status: 'checking' })
+  const [session, setSession] = useState<SessionState>(() => {
+    const user = lastUser()
+    return user ? { status: 'authenticated', user } : { status: 'checking' }
+  })
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<string>()
   const requestIdRef = useRef(0)
   const controllerRef = useRef<AbortController | undefined>(undefined)
 
-  // However the session ended, the previous account's tasks must stop ringing on this phone.
   useEffect(() => {
-    if (session.status === 'guest') void clearTaskReminders().catch(() => undefined)
-  }, [session.status])
+    if (session.status === 'authenticated') rememberUser(session.user)
+    if (session.status !== 'guest') return
+    rememberUser(undefined)
+    forgetRecentJournals()
+    // However the session ended, the previous account's tasks must stop ringing on this phone.
+    void clearTaskReminders().catch(() => undefined)
+  }, [session])
 
   useEffect(() => {
     if (!accountLink) return
@@ -387,7 +431,8 @@ export function App() {
           : error instanceof ApiError && error.status === 503
             ? 'DayTrail đang tạm gián đoạn. Bạn vẫn đang đăng nhập; hãy thử lại sau ít phút.'
             : 'Máy chủ chưa thể kiểm tra phiên. Vui lòng thử lại.'
-        setSession({ status: 'error', message })
+        // Opened with the last account: the screens show themselves what cannot be loaded.
+        setSession((current) => current.status === 'authenticated' ? current : { status: 'error', message })
       })
   }, [])
 
@@ -427,7 +472,11 @@ export function App() {
   }, [])
 
   async function handleLogout() {
-    if (loggingOut) return
+    if (loggingOut || session.status !== 'authenticated') return
+    if (waitingDates(session.user.id).length > 0) {
+      await sendWaiting(session.user.id)
+      if (waitingDates(session.user.id).length > 0 && !await confirmAction('Còn nhật ký chưa gửi được lên máy chủ. Nội dung vẫn được giữ trên máy này cho đến khi bạn đăng nhập lại.', 'Vẫn đăng xuất')) return
+    }
     setLoggingOut(true)
     setLogoutError(undefined)
     controllerRef.current?.abort()
@@ -485,5 +534,8 @@ export function App() {
   if (session.status === 'checking') return <SessionChecking />
   if (session.status === 'error') return <SessionError message={session.message} onRetry={restoreSession} />
   if (session.status === 'guest') return <GuestView initialForgot={openRecovery} message={session.message} onAuthenticated={handleAuthenticated} />
-  return <AuthenticatedView user={session.user} onCredentialsChanged={handleCredentialsChanged} onLogout={handleLogout} onSessionExpired={handleSessionExpired} onUserChanged={handleUserChanged} logoutError={logoutError} loggingOut={loggingOut} />
+  return <JournalOwnerContext value={session.user.id}>
+    {isNativeApp && <AppLock onSignInAgain={() => { void clearSessionToken(); handleCredentialsChanged('Hãy đăng nhập lại để mở DayTrail.') }} />}
+    <AuthenticatedView user={session.user} onCredentialsChanged={handleCredentialsChanged} onLogout={handleLogout} onSessionExpired={handleSessionExpired} onUserChanged={handleUserChanged} logoutError={logoutError} loggingOut={loggingOut} />
+  </JournalOwnerContext>
 }
