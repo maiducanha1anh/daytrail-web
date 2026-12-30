@@ -102,7 +102,6 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
           {cover && <PrivateImage className="month-day-photo" path={cover.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />}
           <span className="month-day-number">{cell.day}</span>
           {tasks && <span className="month-day-meta">{cell.key > today ? <span>{tasks.total} việc</span> : <><span>{tasks.completed}/{tasks.total}</span><span>{tasks.completionPercentage}%</span></>}</span>}
-          {cover && !tasks && !loading && !error && <span className="month-day-meta"><span>0 việc</span></span>}
         </button>
       })}</div>
       {photos?.failed && <p className="field-help" role="status">Chưa tải được ảnh của tháng này.</p>}

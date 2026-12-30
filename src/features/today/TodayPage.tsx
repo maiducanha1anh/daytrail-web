@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
 import { JournalEditor } from '../journals/JournalEditor'
+import { TodayOverview } from './TodayOverview'
 import { TaskCollection } from '../tasks/TaskCollection'
 import { TaskFormDialog, type TaskFormSaveResult } from '../tasks/TaskFormDialog'
 import { formatLocalDate, todayKey } from '../tasks/date'
 import { useTaskDay } from '../tasks/useTaskDay'
 import { useResume } from '../../useResume'
 
-export function TodayPage({ onOpenCalendar, onUnauthorized, registerNavigationGuard, requestNavigation }: {
+export function TodayPage({ onOpenCalendar, onOpenDay, onUnauthorized, registerNavigationGuard, requestNavigation }: {
   onOpenCalendar: () => void
+  onOpenDay: (date: string) => void
   onUnauthorized: () => void
   registerNavigationGuard: GuardRegistrar
   requestNavigation: (next: () => void) => void
@@ -47,6 +49,8 @@ export function TodayPage({ onOpenCalendar, onUnauthorized, registerNavigationGu
   return <div className="today-page page-stack">
     <header className="page-heading today-heading"><div><h1>Hôm nay</h1><p>{formatLocalDate(date)}</p></div><div className="page-heading-actions">{taskDay.refreshing && <span className="refresh-note">Đang cập nhật…</span>}<button className="primary-button compact" type="button" onClick={() => setCreating(true)}>＋ Công việc</button></div></header>
     {notice && <div className="form-message success" role="status">{notice}</div>}
+
+    <TodayOverview acceptTask={taskDay.acceptTask} date={date} loading={taskDay.loading} onOpenDay={onOpenDay} onUnauthorized={onUnauthorized} tasks={taskDay.tasks} />
 
     <div className="today-columns"><section className="content-card today-tasks-card" aria-labelledby="today-tasks-title">
       <div className="section-heading"><h2 id="today-tasks-title">Công việc</h2><span className="count-badge">{taskDay.tasks.length} việc</span></div>

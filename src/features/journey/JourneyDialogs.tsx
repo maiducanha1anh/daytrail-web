@@ -185,7 +185,7 @@ export function PhaseDialog({ onClose, onSaved, onUnauthorized, phase, registerN
 
   return <DialogFrame labelledBy="journey-phase-title" onClose={() => requestClose(onClose)}>
     <form className="journey-phase-form" onSubmit={(event) => void submit(event)}>
-      <div><p className="eyebrow">Album ký ức</p><h2 id="journey-phase-title">{phase ? 'Sửa giai đoạn' : 'Tạo giai đoạn'}</h2></div>
+      <div><p className="eyebrow">Hành trình</p><h2 id="journey-phase-title">{phase ? 'Sửa giai đoạn' : 'Tạo giai đoạn'}</h2></div>
       <label className="field"><span>Tên giai đoạn</span><input maxLength={120} placeholder="Ví dụ: Học kỳ cuối" value={draft.name} onChange={(event) => change('name', event.target.value)} /></label>
       <div className="form-grid two-columns">
         <div className="field"><label htmlFor="phase-start">Từ ngày</label><DateField id="phase-start" label="Từ ngày" value={draft.startDate} onChange={(value) => changeDates(value, value > draft.endDate ? value : draft.endDate)} /></div>

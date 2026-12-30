@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
 import { confirmAction } from '../../confirm'
 import { mediaApi } from '../media/api'
-import { PrivateImage } from '../media/PrivateImage'
+import { MediaView } from '../media/MediaView'
 import type { MediaAsset } from '../media/types'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate } from '../tasks/date'
@@ -89,9 +89,9 @@ export function MomentViewer({ date, image, images, isCover, onChanged, onClose,
 
   const time = momentTime(image.createdAt, date)
   return <DialogFrame labelledBy="moment-viewer-title" onClose={() => void leave(onClose)} wide>
-    <div className="dialog-heading"><h2 id="moment-viewer-title">{time ? `Khoảnh khắc lúc ${time}` : 'Khoảnh khắc'}</h2><p>{formatLocalDate(date)}{images.length > 1 && ` · Ảnh ${index + 1}/${images.length}`}</p></div>
+    <div className="dialog-heading"><h2 id="moment-viewer-title">{time ? `Khoảnh khắc lúc ${time}` : 'Khoảnh khắc'}</h2><p>{formatLocalDate(date)}{images.length > 1 && ` · ${index + 1}/${images.length}`}</p></div>
     <div className="moment-stage" onTouchStart={(event) => { swipeStart.current = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined }} onTouchEnd={(event) => endSwipe(event.changedTouches[0])}>
-      <PrivateImage className="media-full-image" path={image.fullUrl} alt={image.caption || 'Khoảnh khắc'} onUnauthorized={onUnauthorized} />
+      <MediaView className="media-full-image" image={image} alt={image.caption || 'Khoảnh khắc'} onUnauthorized={onUnauthorized} />
       {index > 0 && <button className="moment-step previous" type="button" disabled={Boolean(busy)} onClick={() => move(-1)} aria-label="Ảnh trước">‹</button>}
       {index < images.length - 1 && <button className="moment-step next" type="button" disabled={Boolean(busy)} onClick={() => move(1)} aria-label="Ảnh sau">›</button>}
     </div>

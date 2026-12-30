@@ -12,6 +12,8 @@ export type MediaAsset = {
   thumbnailWidth: number
   updatedAt: string
   version: number
+  /** Set when the moment is a short clip; the photo is its first frame. */
+  videoUrl?: string | null
 }
 
 export type MediaOwner =

@@ -2,10 +2,14 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { addDays, todayKey } from '../features/tasks/date'
 import { taskApi } from '../features/tasks/api'
 import type { Task } from '../features/tasks/types'
-import { hasNotificationChannels, isNativeApp } from './platform'
+import { replaceAlarms } from './alarm'
+import { type AlertSound, requestAlertPermission, soundFields } from './alertSound'
+import { isNativeApp } from './platform'
 
-const CHANNEL_ID = 'task-start'
+// Private: a phone set to hide sensitive content does not show the task on its lock screen.
+const CHANNEL = { id: 'task-start', name: 'Nhắc công việc', visibility: 0 } as const
 const STORAGE_KEY = 'daytrail-task-reminder-minutes'
+const SOUND_KEY = 'daytrail-task-reminder-sound'
 /** Lower ids belong to the daily journal reminder. */
 const FIRST_ID = 1_000
 /** The phone keeps these alarms without the app, so opening DayTrail once a week is enough. */
@@ -23,6 +27,14 @@ export function taskReminderMinutes(): number | null {
   return TASK_REMINDER_MINUTES.includes(value) ? value : DEFAULT_MINUTES
 }
 
+/** `priority` rings like an alarm for high-priority tasks only. */
+export type TaskSound = AlertSound | 'priority'
+
+export function taskReminderSound(): TaskSound {
+  const sound = localStorage.getItem(SOUND_KEY)
+  return sound === 'soft' || sound === 'alarm' || sound === 'priority' ? sound : 'default'
+}
+
 /** When to remind about a task, or undefined when it is done, started or was already reminded. */
 export function reminderTime(task: Task, minutes: number, now: Date) {
   if (task.completed) return undefined
@@ -38,6 +50,7 @@ async function cancelScheduled() {
   const { notifications } = await LocalNotifications.getPending()
   const ids = notifications.filter(({ id }) => id >= FIRST_ID).map(({ id }) => ({ id }))
   if (ids.length > 0) await LocalNotifications.cancel({ notifications: ids })
+  await replaceAlarms('tasks', [])
 }
 
 let latest = 0
@@ -71,12 +84,20 @@ export function syncTaskReminders() {
       .slice(0, MAX_SCHEDULED)
     await cancelScheduled()
     if (upcoming.length === 0) return
-    // Private: a phone set to hide sensitive content does not show the task on its lock screen.
-    if (hasNotificationChannels) await LocalNotifications.createChannel({ id: CHANNEL_ID, importance: 4, name: 'Nhắc công việc', visibility: 0 })
+    const choice = taskReminderSound()
+    const ringing = upcoming.filter(({ task }) => choice === 'alarm' || (choice === 'priority' && task.priority === 'high'))
+    const accepted = await replaceAlarms('tasks', ringing.map(({ at, task }) => ({ at: at.getTime(), title: `${task.startTime} ${task.name}` })))
+    const alarms = new Set(ringing.slice(0, accepted))
+    const rest = upcoming.filter((item) => !alarms.has(item))
+    if (rest.length === 0) return
+    // Android lists every sound that was ever prepared in its settings, so only the needed ones are.
+    const isLoud = (item: typeof rest[number]) => ringing.includes(item)
+    const loud = rest.some(isLoud) ? await soundFields(CHANNEL, 'alarm') : undefined
+    const usual = rest.every(isLoud) ? undefined : await soundFields(CHANNEL, choice === 'soft' ? 'soft' : 'default')
     await LocalNotifications.schedule({
-      notifications: upcoming.map(({ at, task }, index) => ({
+      notifications: rest.map((item, index) => ({ ...item, fields: isLoud(item) ? loud : usual, index })).map(({ at, fields, index, task }) => ({
+        ...fields,
         body: `Bắt đầu lúc ${task.startTime}`,
-        channelId: CHANNEL_ID,
         id: FIRST_ID + index,
         schedule: { allowWhileIdle: true, at },
         title: task.name,
@@ -86,8 +107,9 @@ export function syncTaskReminders() {
 }
 
 /** Saves the choice for this phone. Returns false when the phone blocks notifications. */
-export async function setTaskReminderMinutes(minutes: number | null) {
-  if (minutes !== null && !await requestTaskReminderPermission()) return false
+export async function setTaskReminder(minutes: number | null, sound: TaskSound) {
+  if (minutes !== null && !await requestAlertPermission(sound === 'priority' ? 'alarm' : sound)) return false
+  localStorage.setItem(SOUND_KEY, sound)
   localStorage.setItem(STORAGE_KEY, minutes === null ? 'off' : String(minutes))
   await syncTaskReminders()
   return true

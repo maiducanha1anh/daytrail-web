@@ -4,11 +4,9 @@ import { taskApi } from './api'
 import type { GuardRegistrar } from '../../navigation'
 import { TaskDialogs } from './TaskDialogs'
 import { TaskFormDialog, type TaskFormSaveResult } from './TaskFormDialog'
-import { isNativeApp } from '../../native/platform'
 import { taskErrorMessage } from './useTaskDay'
 import type { Task } from './types'
 
-const priorityLabel = { low: 'Thấp', normal: 'Bình thường', high: 'Cao' } as const
 const repeatLabel = { daily: 'Hằng ngày', weekly: 'Hằng tuần', monthly: 'Hằng tháng' } as const
 
 export function TaskCollection({ acceptTask, allowCreate, date, error, loading, onPlanInCalendar, onSeriesChanged, onUnauthorized, registerNavigationGuard, reload, removeTask, showFilters = false, tasks }: {
@@ -93,10 +91,9 @@ export function TaskCollection({ acceptTask, allowCreate, date, error, loading, 
       {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'is-completed' : ''}>
         <button className="task-main" type="button" onClick={() => setSelectedTask(task)}>
           <span className="task-time">{task.startTime}<small>{task.endTime}</small></span>
-          <span className="task-copy"><strong>{task.name}</strong><span>{task.group ?? 'Chưa phân nhóm'} · Ưu tiên {priorityLabel[task.priority].toLowerCase()} {task.recurrence && <em className="repeat-badge">↻ {repeatLabel[task.recurrence.frequency]}</em>}</span></span>
-          <span className={`task-status ${task.completed ? 'completed' : ''}`}>{task.completed ? 'Đã xong' : 'Chưa làm'}</span>
+          <span className="task-copy"><strong>{task.name}</strong>{(task.priority === 'high' || task.group || task.recurrence) && <span>{task.priority === 'high' && <em className="priority-badge">Quan trọng</em>}{task.group}{task.recurrence && <em className="repeat-badge">↻ {repeatLabel[task.recurrence.frequency]}</em>}</span>}</span>
         </button>
-        {isNativeApp && <button className="task-toggle" type="button" role="checkbox" aria-checked={task.completed} aria-label={`Hoàn thành ${task.name}`} disabled={togglingId === task.id} onClick={() => void handleToggle(task)}><span aria-hidden="true">✓</span></button>}
+        <button className="task-toggle" type="button" role="checkbox" aria-checked={task.completed} aria-label={`Hoàn thành ${task.name}`} disabled={togglingId === task.id} onClick={() => void handleToggle(task)}><span aria-hidden="true">✓</span></button>
       </li>)}
     </ul>}
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../api'
 import { validationMessage } from '../media/files'
+import { mediaCount } from '../media/count'
+import { ClipBadge } from '../media/MediaView'
 import { PrivateImage } from '../media/PrivateImage'
 import type { MediaAsset } from '../media/types'
 import { formatLocalDate, todayKey } from '../tasks/date'
@@ -85,9 +87,10 @@ export function MomentsPage({ onPhotoChosen, onUnauthorized, revision }: {
     {!days && !error && <div className="loading-block" aria-live="polite" aria-busy="true"><span className="spinner" aria-hidden="true" /><span>Đang tải khoảnh khắc…</span></div>}
     {days?.length === 0 && <div className="content-card empty-state"><h3>Chưa có khoảnh khắc nào</h3><p>Chụp hoặc thêm một tấm ảnh về điều bạn đang trải qua. Ảnh cũng xuất hiện trong Hành trình.</p></div>}
     {days?.map((day) => <section className="content-card moment-day" key={day.date} aria-labelledby={`moment-${day.date}`}>
-      <div className="section-heading"><h2 id={`moment-${day.date}`}>{day.date === today ? 'Hôm nay' : formatLocalDate(day.date)}</h2><span className="count-badge">{day.images.length} ảnh</span></div>
+      <div className="section-heading"><h2 id={`moment-${day.date}`}>{day.date === today ? 'Hôm nay' : formatLocalDate(day.date)}</h2><span className="count-badge">{mediaCount(day.images)}</span></div>
       <div className="moment-grid">{day.images.map((image) => <button className="moment-card" type="button" key={image.id} onClick={() => setViewing({ date: day.date, image })} aria-label={`Xem khoảnh khắc ${momentTime(image.createdAt, day.date) ?? ''}${image.caption ? `: ${image.caption}` : ''}`}>
         <PrivateImage path={image.thumbnailUrl} alt={image.caption || 'Khoảnh khắc'} onUnauthorized={onUnauthorized} showRetry={false} />
+        <ClipBadge image={image} />
         {momentTime(image.createdAt, day.date) && <span className="moment-time">{momentTime(image.createdAt, day.date)}</span>}
         {image.caption && <span className="moment-caption">{image.caption}</span>}
       </button>)}</div>

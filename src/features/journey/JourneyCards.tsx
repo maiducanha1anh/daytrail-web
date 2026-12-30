@@ -1,3 +1,4 @@
+import { ClipBadge } from '../media/MediaView'
 import { PrivateImage } from '../media/PrivateImage'
 import type { MediaAsset } from '../media/types'
 import { formatLocalDate } from '../tasks/date'
@@ -23,6 +24,7 @@ export function MemoryDayCard({ day, onOpen, onOpenImage, onUnauthorized }: {
     </button>
     {day.images.length > 0 && <div className="memory-thumbnails">{day.images.slice(0, 3).map((image, index) => <button key={image.id} type="button" onClick={() => onOpenImage(image)} aria-label={`Mở ảnh ${index + 1} ngày ${day.date}`}>
       <PrivateImage path={image.thumbnailUrl} alt={image.caption || `Ảnh ngày ${day.date}`} onUnauthorized={onUnauthorized} showRetry={false} />
+      <ClipBadge image={image} />
       {index === 2 && day.imageCount > 3 && <span className="memory-more-images">+{day.imageCount - 3}</span>}
     </button>)}</div>}
   </article>

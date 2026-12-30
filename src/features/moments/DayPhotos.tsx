@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api'
 import { validationMessage } from '../media/files'
+import { ClipBadge } from '../media/MediaView'
 import { PrivateImage } from '../media/PrivateImage'
 import { todayKey } from '../tasks/date'
 import { momentApi, momentErrorMessage, type MomentDay } from './api'
@@ -52,7 +53,8 @@ export function DayPhotos({ date, onChanged, onUnauthorized, revision }: {
     {day && day.images.length > 0 && <>
       <div className="day-photo-strip">{day.images.map((image) => <button type="button" key={image.id} className={image.id === day.coverImageId ? 'is-cover' : ''} onClick={() => setViewingId(image.id)} aria-label={`Xem ảnh${image.caption ? `: ${image.caption}` : ''}${image.id === day.coverImageId ? ' (ảnh đại diện)' : ''}`}>
         <PrivateImage path={image.thumbnailUrl} alt={image.caption || 'Ảnh trong ngày'} onUnauthorized={onUnauthorized} showRetry={false} />
-        {image.id === day.coverImageId && <span>Đại diện</span>}
+        <ClipBadge image={image} />
+        {image.id === day.coverImageId && <span className="day-photo-cover">Đại diện</span>}
       </button>)}</div>
       {day.images.length > 1 && <p className="field-help">Mở một ảnh để chọn làm ảnh đại diện của ngày.</p>}
     </>}

@@ -47,6 +47,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The camera screen inside the app; the microphone gives clips their sound. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Inexact alarms can arrive close to an hour late. A planner may use exact alarms without
          sending the user to a system settings page: USE_EXACT_ALARM covers Android 13 and later. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

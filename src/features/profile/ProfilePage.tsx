@@ -7,8 +7,7 @@ import { PrivateImage } from '../media/PrivateImage'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { isNativeApp } from '../../native/platform'
 import { profileApi } from './api'
-import { ReminderPanel } from './ReminderPanel'
-import { TaskReminderPanel } from './TaskReminderPanel'
+import { NotificationPanel } from './NotificationPanel'
 import type { Profile, ProfileDraft, ProfileImage } from './types'
 
 const limits = { displayName: 80, tagline: 160, about: 3_000, aspiration: 2_000, caption: 200 }
@@ -48,6 +47,7 @@ export function ProfilePage({ user, loggingOut, logoutError, onCredentialsChange
   const [profile, setProfile] = useState<Profile>()
   const [draft, setDraft] = useState<ProfileDraft>()
   const [editing, setEditing] = useState(false)
+  const [view, setView] = useState<'profile' | 'settings'>('profile')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(0)
@@ -222,13 +222,18 @@ export function ProfilePage({ user, loggingOut, logoutError, onCredentialsChange
   if (!profile || !draft) return <section className="profile-page content-card load-error" role="alert"><p>{error ?? 'Chưa thể tải hồ sơ.'}</p><button className="secondary-button" type="button" onClick={() => void load()}>Thử lại</button></section>
 
   const shown = editing ? draft : toDraft(profile)
+  const settings = view === 'settings'
   return <section className="profile-page" aria-labelledby="profile-title">
-    <header className="profile-title-row"><div><p className="eyebrow">Không gian riêng tư</p><h1 id="profile-title">Góc của mình</h1></div>{!editing && <button className="primary-button compact" type="button" onClick={() => { setEditing(true); setNotice(undefined) }}>✎ Chỉnh sửa hồ sơ</button>}</header>
+    <header className="profile-title-row"><div><h1 id="profile-title">{settings ? 'Cài đặt' : 'Góc của mình'}</h1></div>{!editing && !settings && <button className="secondary-button compact" type="button" onClick={() => { setEditing(true); setNotice(undefined) }}>✎ Sửa hồ sơ</button>}</header>
+    {!editing && <div className="calendar-view-switch profile-view-switch" role="group" aria-label="Góc của mình">
+      <button type="button" className={settings ? '' : 'active'} aria-pressed={!settings} onClick={() => setView('profile')}>Hồ sơ</button>
+      <button type="button" className={settings ? 'active' : ''} aria-pressed={settings} onClick={() => { setView('settings'); setNotice(undefined) }}>Cài đặt</button>
+    </div>}
     {notice && <div className="form-message success" role="status">{notice}</div>}
     {error && <div className="form-message error" role="alert">{error}{error.includes('tab khác') && <button className="text-button" type="button" onClick={() => void readLatest()}>Đọc bản mới nhất</button>}</div>}
     {latest && <div className="profile-conflict"><strong>Bản mới nhất: {latest.displayName}</strong><p>{latest.tagline || 'Chưa có câu giới thiệu.'}</p><div className="dialog-actions"><button className="secondary-button" type="button" onClick={() => { setProfile(latest); setDraft(toDraft(latest)); setLatest(undefined) }}>Dùng bản mới nhất</button><button className="primary-button compact" type="button" onClick={() => { setDraft((current) => current ? { ...current, version: latest.version } : current); setLatest(undefined); setNotice('Đã cập nhật version; hãy kiểm tra và chủ động lưu lại bản nháp.') }}>Giữ bản nháp để ghép</button></div></div>}
 
-    <div className="profile-scrapbook">
+    {!settings && <div className="profile-scrapbook">
       <div className="profile-photo-column profile-photo-left">{shown.decorations.slice(0, 2).map((image, index) => <ProfilePhoto key={image.id} image={image} index={index} editing={editing} onCaption={changeCaption} onRemove={() => setDraft((current) => current ? { ...current, decorations: current.decorations.filter((item) => item.id !== image.id) } : current)} onUnauthorized={onUnauthorized} />)}</div>
       <article className="profile-paper">
         <div className="profile-avatar-wrap">
@@ -248,15 +253,16 @@ export function ProfilePage({ user, loggingOut, logoutError, onCredentialsChange
         </>}
       </article>
       <div className="profile-photo-column profile-photo-right">{shown.decorations.slice(2, 4).map((image, index) => <ProfilePhoto key={image.id} image={image} index={index + 2} editing={editing} onCaption={changeCaption} onRemove={() => setDraft((current) => current ? { ...current, decorations: current.decorations.filter((item) => item.id !== image.id) } : current)} onUnauthorized={onUnauthorized} />)}</div>
-    </div>
+    </div>}
 
     {editing && draft.decorations.length < 4 && <label className="profile-add-photo">＋ Thêm ảnh trang trí ({draft.decorations.length}/4)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading > 0} onChange={(event) => { void upload(event.target.files?.[0], 'decoration'); event.currentTarget.value = '' }} /></label>}
     {uploading > 0 && <p className="profile-upload-status" role="status">Đang xử lý ảnh riêng tư…</p>}
-    {isNativeApp && <TaskReminderPanel />}
-    {isNativeApp && <ReminderPanel />}
-    <DataExportPanel blocked={blocked} onUnauthorized={onUnauthorized} />
+    {settings && <div className="settings-panels">
+    {isNativeApp && <NotificationPanel />}
     <AccountPanel blocked={blocked} onCredentialsChanged={onCredentialsChanged} user={user} />
-    {!editing && <div className="profile-logout"><button className="logout-button" type="button" onClick={onLogout} disabled={loggingOut}>{loggingOut ? 'Đang đăng xuất…' : '↪ Đăng xuất'}</button>{logoutError && <p className="form-message error" role="alert">{logoutError}</p>}</div>}
+    <DataExportPanel blocked={blocked} onUnauthorized={onUnauthorized} />
+    <div className="profile-logout"><button className="logout-button" type="button" onClick={onLogout} disabled={loggingOut}>{loggingOut ? 'Đang đăng xuất…' : '↪ Đăng xuất'}</button>{logoutError && <p className="form-message error" role="alert">{logoutError}</p>}</div>
+    </div>}
 
     {pendingNavigation && <DialogFrame labelledBy="profile-unsaved-title" onClose={() => setPendingNavigation(undefined)}><h2 id="profile-unsaved-title">Hồ sơ còn thay đổi chưa lưu</h2><p>Hãy chọn cách xử lý trước khi rời Góc của mình.</p>{uploading > 0 && <p role="status">Đang tải {uploading} ảnh; vui lòng chờ hoàn tất.</p>}<div className="dialog-actions stacked-mobile"><button className="primary-button" type="button" disabled={saving || uploading > 0} onClick={() => void saveAndContinue()}>{saving ? 'Đang lưu…' : 'Lưu và tiếp tục'}</button><button className="secondary-button" type="button" disabled={saving || uploading > 0} onClick={() => void discardAndContinue()}>Bỏ thay đổi</button><button className="text-button" type="button" disabled={saving} onClick={() => setPendingNavigation(undefined)}>Tiếp tục chỉnh</button></div></DialogFrame>}
   </section>

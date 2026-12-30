@@ -17,9 +17,10 @@ export const mediaApi = {
   list(owner: MediaOwner, signal?: AbortSignal) {
     return apiRequest<ListResponse>(ownerPath(owner), { signal })
   },
-  upload(owner: MediaOwner, file: File, clientUploadId: string, caption: string, signal?: AbortSignal) {
+  upload(owner: MediaOwner, file: File, clientUploadId: string, caption: string, signal?: AbortSignal, clip?: File) {
     const body = new FormData()
     body.append('file', file)
+    if (clip) body.append('clip', clip)
     body.append('clientUploadId', clientUploadId)
     if (caption) body.append('caption', caption)
     if (owner.type === 'journal') body.append('version', owner.journalVersion === null ? 'null' : String(owner.journalVersion))

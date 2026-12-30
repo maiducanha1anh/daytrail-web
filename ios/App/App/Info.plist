@@ -54,8 +54,12 @@
       </array>
     </dict>
 	</dict>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>DayTrail đặt báo thức cho những lời nhắc bạn chọn kêu như báo thức.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>DayTrail dùng máy ảnh để bạn chụp khoảnh khắc và ảnh cho nhật ký, công việc.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DayTrail dùng micro để video khoảnh khắc của bạn có tiếng.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>DayTrail mở thư viện ảnh để bạn chọn ảnh lưu vào nhật ký, công việc và khoảnh khắc.</string>
 	<key>UIUserInterfaceStyle</key>

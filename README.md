@@ -37,7 +37,9 @@ Nếu frontend báo mất kết nối, mở `http://localhost:4000/api/health` v
 
 ## App Android
 
-App dùng lại toàn bộ giao diện web, đóng gói bằng Capacitor trong thư mục `android`. App có nút chụp ở chính giữa thanh dưới để lưu **Khoảnh khắc** trong ngày, nút **Chụp ảnh** trong nhật ký và công việc, **Nhắc công việc** và **Nhắc viết nhật ký** trong **Góc của mình**, thanh chuyển mục ở đáy màn hình, ô tích xong công việc ngay trong danh sách, và giữ phiên đăng nhập trong kho khóa của Android (backend trả token riêng cho app, trình duyệt vẫn dùng cookie `HttpOnly`).
+App dùng lại toàn bộ giao diện web, đóng gói bằng Capacitor trong thư mục `android`. App có nút chụp ở chính giữa thanh dưới để lưu **Khoảnh khắc** trong ngày (chạm để chụp, giữ để quay tối đa 5 giây), nút **Chụp ảnh** trong nhật ký và công việc, **Cài đặt thông báo** trong **Góc của mình > Cài đặt**, thanh chuyển mục ở đáy màn hình, ô tích xong công việc ngay trong danh sách, và giữ phiên đăng nhập trong kho khóa của Android (backend trả token riêng cho app, trình duyệt vẫn dùng cookie `HttpOnly`).
+
+**Cài đặt thông báo** chỉnh giờ và tiếng cho nhắc công việc và nhắc viết nhật ký, lưu riêng trên từng máy. Hai file chuông nằm ở `public/` cho iPhone và `android/app/src/main/res/raw/` cho Android, phải giống nhau. Tiếng **Báo thức** dùng báo thức thật của iPhone từ iOS 26 (`ios/App/App/DayTrailAlarmPlugin.swift`), kêu cả khi máy im lặng; máy khác dùng thông báo với chuông dài 28 giây.
 
 Cần Android Studio. Đóng gói bản thử:
 

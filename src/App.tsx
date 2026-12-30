@@ -10,6 +10,7 @@ import { AccountLinkPanel, type AccountLink } from './features/account/AccountLi
 import { ForgotPasswordPanel } from './features/account/ForgotPasswordPanel'
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { JourneyPage } from './features/journey/JourneyPage'
+import { CameraScreen } from './features/moments/CameraScreen'
 import { MomentComposer } from './features/moments/MomentComposer'
 import { MomentsPage } from './features/moments/MomentsPage'
 import { PrivateImage } from './features/media/PrivateImage'
@@ -21,7 +22,8 @@ import { isNativeApp } from './native/platform'
 import { onReminderOpened, setReminder } from './native/reminder'
 import { clearTaskReminders } from './native/taskReminders'
 import { useTaskReminders } from './native/useTaskReminders'
-import { TabIcon } from './native/TabIcon'
+import { Logo } from './Logo'
+import { TabIcon } from './TabIcon'
 import type { GuardRegistrar, NavigationGuard } from './navigation'
 import { TodayPage } from './features/today/TodayPage'
 import { useResume } from './useResume'
@@ -89,7 +91,7 @@ function HealthBadge() {
 
 function BrandHeader({ actions, navigation }: { actions?: ReactNode; navigation?: ReactNode }) {
   return <header className="site-header">
-    <div className="brand"><span className="mark" aria-hidden="true">D</span><span>DayTrail</span></div>
+    <div className="brand"><Logo /><span>DayTrail</span></div>
     {navigation}
     <div className="header-actions">{!isNativeApp && <HealthBadge />}{actions}</div>
   </header>
@@ -206,7 +208,8 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   const [section, setSection] = useState<Section>(() => initialSection())
   const [profile, setProfile] = useState<Profile>()
   const [calendarJournalTarget, setCalendarJournalTarget] = useState<{ date: string; key: number }>()
-  const [newPhoto, setNewPhoto] = useState<{ file: File; fromCamera: boolean; key: number }>()
+  const [newPhoto, setNewPhoto] = useState<{ clip?: File; file: File; fromCamera: boolean; key: number }>()
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [momentRevision, setMomentRevision] = useState(0)
   const [toast, setToast] = useState<{ canOpen: boolean; text: string }>()
   useTaskReminders()
@@ -281,8 +284,13 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   }, [toast])
 
   // The photo is reviewed on top of the current screen, so a journal draft underneath stays as it is.
-  async function captureMoment() {
+  function captureMoment() {
     setToast(undefined)
+    setCameraOpen(true)
+  }
+
+  async function openPhoneCamera() {
+    setCameraOpen(false)
     try {
       const file = await takePhoto()
       if (file) setNewPhoto({ file, fromCamera: true, key: Date.now() })
@@ -297,7 +305,7 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     setToast({ canOpen: section !== 'Khoảnh khắc', text: 'Đã lưu khoảnh khắc.' })
   }
 
-  function openJournalFromJourney(date: string) {
+  function openDayInCalendar(date: string) {
     requestNavigation(() => {
       setCalendarJournalTarget({ date, key: Date.now() })
       setSection('Lịch')
@@ -315,16 +323,17 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     {profile?.avatar ? <PrivateImage className="header-avatar" path={profile.avatar.thumbnailUrl} alt="Ảnh đại diện" onUnauthorized={onSessionExpired} showRetry={false} /> : <span className="header-avatar header-avatar-fallback" aria-hidden="true">{user.displayName.trim().charAt(0).toUpperCase()}</span>}
   </button>
 
-  const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item, index) => <Fragment key={item}>{isNativeApp && index === sections.length / 2 && <button className="capture-button" type="button" onClick={() => void captureMoment()} aria-label="Chụp khoảnh khắc"><TabIcon name="Chụp" /></button>}<button type="button" className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}>{isNativeApp && <TabIcon name={item} />}{item}</button></Fragment>)}</nav>
+  const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item, index) => <Fragment key={item}>{isNativeApp && index === sections.length / 2 && <button className="capture-button" type="button" onClick={captureMoment} aria-label="Chụp khoảnh khắc"><TabIcon name="Chụp" /></button>}<button type="button" className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}><TabIcon name={item} />{item}</button></Fragment>)}</nav>
 
   return <main className="app product-app">
     <BrandHeader navigation={navigation} actions={profileButton} />
-    {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
+    {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onOpenDay={openDayInCalendar} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
     {section === 'Lịch' && <CalendarPage momentRevision={momentRevision} key={calendarJournalTarget?.key ?? 'calendar'} initialJournalDate={calendarJournalTarget?.date} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
     {section === 'Khoảnh khắc' && <MomentsPage revision={momentRevision} onPhotoChosen={(file) => setNewPhoto({ file, fromCamera: false, key: Date.now() })} onUnauthorized={onSessionExpired} />}
-    {section === 'Hành trình' && <JourneyPage onEditJournal={openJournalFromJourney} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
+    {section === 'Hành trình' && <JourneyPage onEditJournal={openDayInCalendar} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
     {section === 'Hồ sơ' && <ProfilePage user={user} loggingOut={loggingOut} logoutError={logoutError} onCredentialsChanged={onCredentialsChanged} onLogout={() => requestNavigation(onLogout)} onProfileSaved={handleProfileSaved} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
-    {newPhoto && <MomentComposer key={newPhoto.key} file={newPhoto.file} onClose={() => setNewPhoto(undefined)} onRetake={newPhoto.fromCamera ? () => void captureMoment() : undefined} onSaved={momentSaved} onUnauthorized={onSessionExpired} />}
+    {newPhoto && <MomentComposer key={newPhoto.key} clip={newPhoto.clip} file={newPhoto.file} onClose={() => setNewPhoto(undefined)} onRetake={newPhoto.fromCamera ? captureMoment : undefined} onSaved={momentSaved} onUnauthorized={onSessionExpired} />}
+    {cameraOpen && <CameraScreen onCapture={(capture) => { setCameraOpen(false); setNewPhoto({ ...capture, fromCamera: true, key: Date.now() }) }} onClose={() => setCameraOpen(false)} onUsePhoneCamera={() => void openPhoneCamera()} />}
     {toast && <div className="moment-toast" role="status"><span>{toast.text}</span>{toast.canOpen && <button type="button" onClick={() => { setToast(undefined); selectSection('Khoảnh khắc') }}>Xem</button>}</div>}
     <Footer />
   </main>

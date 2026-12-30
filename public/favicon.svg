@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DayTrail">
-  <rect width="64" height="64" rx="18" fill="#b8e36c"/>
-  <path d="M18 15h11c12 0 19 7 19 17s-7 17-19 17H18V15Zm10 9v16h2c5 0 8-3 8-8s-3-8-8-8h-2Z" fill="#16352d"/>
+  <clipPath id="c"><rect width="64" height="64" rx="16"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="64" height="64" fill="#234438"/>
+    <circle cx="41" cy="22" r="8.5" fill="#f2b84b"/>
+    <path d="M0 41C12 31 25 31 36 37s20 5 28-2v29H0z" fill="#6f9a5b"/>
+    <path d="M17 65c-1-11 26-11 25-19-.5-4-9-5-8.5-10l2.5 1c0 3 13.5 3.2 14 9.5C51 55 35 55 37 65z" fill="#fffaf0"/>
+  </g>
 </svg>
