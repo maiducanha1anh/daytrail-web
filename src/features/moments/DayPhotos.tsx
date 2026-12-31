@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api'
+import { useAutoRetry } from '../../useAutoRetry'
 import { validationMessage } from '../media/files'
 import { ClipBadge } from '../media/MediaView'
 import { PrivateImage } from '../media/PrivateImage'
@@ -15,7 +16,7 @@ export function DayPhotos({ date, onChanged, onUnauthorized, revision }: {
   onUnauthorized: () => void
   revision: string
 }) {
-  const [day, setDay] = useState<MomentDay>()
+  const [day, setDay] = useState<MomentDay | undefined>(() => momentApi.keptDay(date))
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [viewingId, setViewingId] = useState<string>()
@@ -34,6 +35,8 @@ export function DayPhotos({ date, onChanged, onUnauthorized, revision }: {
     })
     return () => controller.abort()
   }, [date, onUnauthorized, reload, revision])
+
+  useAutoRetry(error !== '', () => setReload((value) => value + 1))
 
   function choose(file: File | undefined) {
     if (!file) return

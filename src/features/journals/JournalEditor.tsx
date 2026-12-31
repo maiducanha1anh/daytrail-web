@@ -15,6 +15,8 @@ import type { Journal } from './types'
 const CONTENT_MAX_LENGTH = 20_000
 const STALE_AFTER_MS = 5 * 60_000
 const RETRY_MS = 20_000
+// The app does not make someone wait for a sleeping server before they can write.
+const START_WRITING_MS = 1_500
 const CHANGED_ELSEWHERE = 'Nhật ký trên máy chủ đã thay đổi hoặc bị xóa ở nơi khác. Bản nháp của bạn chưa bị mất.'
 
 type BusyState = 'saving' | 'deleting'
@@ -50,6 +52,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   const [notice, setNotice] = useState('')
   // The server could not be reached, so its version of this day may be unknown.
   const [offline, setOffline] = useState(false)
+  const [preview] = useState(() => waitingJournal(owner, date)?.content ?? journalApi.kept(date)?.content ?? recentJournal(owner, date)?.content)
   // Text kept on this device until it reaches the server.
   const [waiting, setWaiting] = useState<string>()
   const [conflict, setConflict] = useState<ConflictState>()
@@ -65,6 +68,8 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
   const mutationControllerRef = useRef<AbortController | undefined>(undefined)
   const conflictControllerRef = useRef<AbortController | undefined>(undefined)
   const requestIdRef = useRef(0)
+  const idleRef = useRef(false)
+  const reconnectRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   const dirty = journal !== undefined && draft !== (journal?.content ?? '')
   // Leaving is safe once the text is on the server or kept on this device.
@@ -130,6 +135,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     rememberJournal(owner, date, server)
     replaceJournal(server)
     setOffline(false)
+    draftRef.current = text
     setDraft(text)
     if (text === (server?.content ?? '')) {
       dropWaiting(owner, date)
@@ -141,6 +147,20 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     } else if (sendNow) void send(text, base)
   }, [date, owner, replaceJournal, send])
 
+  /** Shows what this device has, so writing is possible before the server answers. */
+  const writeWithoutServer = useCallback(() => {
+    const kept = waitingJournal(owner, date)
+    const recent = recentJournal(owner, date) ?? null
+    const base = !kept || kept.version === (recent?.version ?? null) ? recent
+      : kept.version === null ? null : { content: '', createdAt: '', date, updatedAt: '', version: kept.version }
+    const text = kept?.content ?? base?.content ?? ''
+    replaceJournal(base)
+    draftRef.current = text
+    setDraft(text)
+    setWaiting(kept?.content)
+    setOffline(true)
+  }, [date, owner, replaceJournal])
+
   const loadJournal = useCallback(async () => {
     loadControllerRef.current?.abort()
     const controller = new AbortController()
@@ -150,9 +170,21 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
     setError('')
     setNotice('')
     setConflict(undefined)
+    let writing = false
+    const slow = isNativeApp ? window.setTimeout(() => {
+      if (controller.signal.aborted || requestId !== requestIdRef.current) return
+      writing = true
+      writeWithoutServer()
+      setLoading(false)
+    }, START_WRITING_MS) : undefined
     try {
       const result = await journalApi.get(date, controller.signal)
       if (controller.signal.aborted || requestId !== requestIdRef.current) return
+      if (writing) {
+        // Someone may be typing or saving by now; this joins both sides like any reconnection.
+        if (idleRef.current) void reconnectRef.current()
+        return
+      }
       const kept = waitingJournal(owner, date)
       if (kept) {
         setWaiting(kept.content)
@@ -165,23 +197,21 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
         return
       }
       if (isUnreachable(caught)) {
-        const kept = waitingJournal(owner, date)
-        const recent = recentJournal(owner, date) ?? null
-        const base = !kept || kept.version === (recent?.version ?? null) ? recent
-          : kept.version === null ? null : { content: '', createdAt: '', date, updatedAt: '', version: kept.version }
-        replaceJournal(base)
-        setDraft(kept?.content ?? base?.content ?? '')
-        setWaiting(kept?.content)
-        setOffline(true)
+        if (!writing) writeWithoutServer()
+        return
+      }
+      if (writing) {
+        setError(journalErrorMessage(caught, 'load'))
         return
       }
       journalRef.current = undefined
       setJournal(undefined)
       setError(journalErrorMessage(caught, 'load'))
     } finally {
+      window.clearTimeout(slow)
       if (!controller.signal.aborted && requestId === requestIdRef.current) setLoading(false)
     }
-  }, [date, onUnauthorized, owner, replaceJournal, settle])
+  }, [date, onUnauthorized, owner, settle, writeWithoutServer])
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadJournal(), 0)
@@ -217,6 +247,10 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
       if (!controller.signal.aborted && caught instanceof ApiError && caught.status === 401) onUnauthorized('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.')
     }
   }, [date, onUnauthorized, settle, waiting])
+  useEffect(() => {
+    idleRef.current = idle
+    reconnectRef.current = reconnect
+  }, [idle, reconnect])
   useEffect(() => {
     if (!idle || (!offline && waiting === undefined)) return
     const retry = () => void reconnect()
@@ -407,7 +441,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
       <span className={`journal-status${dirty || offline ? ' is-dirty' : ''}`} aria-live="polite">{statusText}</span>
     </div>
     <MoodPicker date={date} onUnauthorized={onUnauthorized} />
-    {loading && <div className="loading-panel compact" role="status">Đang tải nhật ký…</div>}
+    {loading && (preview ? <p className="journal-preview">{preview}</p> : <div className="loading-panel compact" role="status">Đang tải nhật ký…</div>)}
     {!loading && journal === undefined && <div className="error-panel" role="alert">
       <p>{error}</p><button className="secondary-button" type="button" onClick={() => void loadJournal()}>Thử lại</button>
     </div>}

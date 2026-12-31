@@ -44,10 +44,20 @@ jobs:
           mkdir Payload
           cp -R DayTrail.xcarchive/Products/Applications/App.app Payload/
           grep -rq "daytrail-preview.onrender.com" Payload/App.app/public/assets
+          test -d Payload/App.app/PlugIns/DayTrailWidget.appex
           zip -qry DayTrail-unsigned.ipa Payload
+          # In case a free Apple ID cannot install the widget: the same app without it.
+          rm -r Payload/App.app/PlugIns
+          zip -qry DayTrail-unsigned-no-widget.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: DayTrail-unsigned-ipa
           path: ${{ runner.temp }}/DayTrail-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayTrail-unsigned-ipa-no-widget
+          path: ${{ runner.temp }}/DayTrail-unsigned-no-widget.ipa
           if-no-files-found: error
           retention-days: 14

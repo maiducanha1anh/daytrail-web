@@ -23,7 +23,7 @@ function timeUntil(time: string, now: Date) {
 /** The week at a glance; a day opens in the calendar. */
 function WeekStrip({ date, onOpenDay, onUnauthorized }: { date: string; onOpenDay: (date: string) => void; onUnauthorized: () => void }) {
   const from = startOfWeek(date)
-  const [summaries, setSummaries] = useState<TaskSummary[]>([])
+  const [summaries, setSummaries] = useState<TaskSummary[]>(() => taskApi.keptSummaries(from, endOfWeek(from)) ?? [])
 
   useEffect(() => {
     let controller: AbortController | undefined

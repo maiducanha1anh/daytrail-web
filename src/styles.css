@@ -1112,3 +1112,48 @@ body::before { content: ""; position: fixed; z-index: 30; inset: 0 0 auto; heigh
 .app-lock p { max-width: 320px; margin: 0; color: var(--color-muted); line-height: 1.55; }
 .app-lock .primary-button { min-width: 200px; }
 .app-covered body::after { content: ""; position: fixed; inset: 0; z-index: 110; background: var(--color-canvas); }
+
+/* Moments stay compact however many photos a day has. */
+.moment-view-switch { width: fit-content; }
+.moment-view-switch button { min-width: 116px; }
+.moment-day { display: grid; gap: 8px; content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.moment-day .section-heading { margin: 0; align-items: center; }
+.moment-day .section-heading h2 { font-size: 18px; }
+.moment-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.moment-card { display: block; border: 0; border-radius: 10px; background: #e9efe6; }
+.moment-card > img, .moment-card > .private-image-state { display: block; min-height: 0; padding: 0; aspect-ratio: 1; color: transparent; font-size: 0; }
+.moment-card .moment-time { top: 6px; left: 6px; padding: 2px 7px; }
+.moment-card .moment-caption { position: absolute; right: 0; bottom: 0; left: 0; padding: 16px 8px 5px; color: #fff; background: linear-gradient(transparent, rgba(17, 36, 29, .72)); font-size: 15px; line-height: 1.25; }
+.moment-rest > span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(17, 36, 29, .58); font-size: 22px; font-weight: 800; }
+.moment-less { justify-self: center; min-height: 44px; }
+.moment-month { display: grid; gap: 12px; }
+.moment-month .calendar-period-nav { grid-row: auto; width: min(320px, 100%); grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.moment-month .calendar-period-nav .icon-button { width: 44px; height: 44px; }
+.moment-month .icon-button:disabled { opacity: .35; cursor: default; }
+.moment-month-total { margin: 0; color: var(--color-muted); font-size: 14px; }
+.moment-tile-date { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: baseline; gap: 5px; padding: 18px 8px 6px; color: #fff; background: linear-gradient(transparent, rgba(17, 36, 29, .72)); font-size: 12px; font-weight: 700; }
+.moment-tile-date strong { font-size: 20px; line-height: 1; }
+.moment-tile-count { position: absolute; top: 6px; right: 6px; min-width: 24px; padding: 3px 7px; border-radius: 999px; color: #fff; background: rgba(17, 36, 29, .62); font-size: 12px; font-weight: 800; text-align: center; }
+.viewer-strip { margin: 0 0 14px; padding: 4px; position: relative; }
+.viewer-strip button { flex-basis: 56px; height: 56px; border-radius: 9px; }
+.viewer-strip .clip-badge { width: 20px; height: 20px; top: 3px; right: 3px; }
+@media (max-width: 760px) { .moment-month .calendar-period-nav { width: 100%; } .moment-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .moment-view-switch { width: 100%; grid-template-columns: repeat(2, 1fr); } }
+
+/* Pictures appear softly the first time; pictures already on the device are simply there. */
+img.is-fresh { animation: picture-in .18s ease-out; }
+@keyframes picture-in { from { opacity: 0; } }
+.private-image-preview { display: contents; }
+.private-image-preview > img { filter: blur(6px); }
+@media (prefers-reduced-motion: reduce) { img.is-fresh { animation: none; } }
+
+.journal-preview { margin: 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-handwriting); font-size: 18px; line-height: 1.55; }
+
+/* A chosen day moves into view under the month on narrow screens. */
+.selected-day-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.back-to-month { display: none; min-height: 44px; }
+.month-calendar-split > section { scroll-margin-top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top))); }
+@media (max-width: 768px) { .back-to-month { display: inline-flex; align-items: center; } .month-calendar-split .calendar-selected-day { min-height: 70vh; } }
+
+.moment-stage .private-image-state.media-full-image { min-height: 44vh; }
+
+.next-reminder { margin: 0; padding: 10px 14px; border-radius: 12px; background: #eef4ea; color: #34453a; }

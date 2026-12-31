@@ -32,6 +32,8 @@ Mở `http://localhost:5173`. `VITE_API_BASE_URL` mặc định là `http://loca
 - Trong **Lịch**: chuyển giữa Năm/Tháng/Tuần/Ngày; tạo công việc một lần hoặc lặp ngày/tuần/tháng; sửa, chuyển ngày và xóa đúng một lần thực hiện.
 - Trong **Hôm nay**: mở chi tiết để lưu note và đánh dấu hoàn thành; tổng quan cập nhật theo dữ liệu backend.
 - Trong **Hôm nay** hoặc chế độ **Ngày** của Lịch: viết, sửa và xóa nhật ký theo ngày. DayTrail không tự lưu; khi đổi màn hình với bản nháp chưa lưu, ứng dụng hỏi lưu, bỏ thay đổi hoặc tiếp tục chỉnh.
+- App mở lên bằng dữ liệu lần trước rồi tự cập nhật (`src/kept.ts`; trên web chỉ giữ trong lúc trang đang mở). Ảnh tải một lần dùng cho mọi màn (`src/features/media/images.ts`).
+- **Khoảnh khắc** xem theo **Từng ngày** (mỗi ngày tối đa 6 ô, bấm +số để mở hết) hoặc **Cả tháng** (mỗi ngày một ảnh đại diện).
 - Khi mất mạng: bấm **Lưu nhật ký** sẽ giữ nội dung trên máy và tự gửi khi có mạng lại. Nếu ngày đó đã được sửa ở nơi khác, DayTrail cho đối chiếu hai bản trước khi gửi.
 - Chọn **Tâm trạng** ngay trên nhật ký; Lịch tháng hiện khuôn mặt của từng ngày và tổng số ngày mỗi loại.
 - Nút kính lúp tìm trong nhật ký và công việc; gõ không dấu vẫn tìm được chữ có dấu.
@@ -46,6 +48,10 @@ Nếu frontend báo mất kết nối, mở `http://localhost:4000/api/health` v
 App dùng lại toàn bộ giao diện web, đóng gói bằng Capacitor trong thư mục `android`. App có nút chụp ở chính giữa thanh dưới để lưu **Khoảnh khắc** trong ngày (chạm để chụp, giữ để quay tối đa 5 giây), nút **Chụp ảnh** trong nhật ký và công việc, **Cài đặt thông báo** trong **Góc của mình > Cài đặt**, thanh chuyển mục ở đáy màn hình, ô tích xong công việc ngay trong danh sách, và giữ phiên đăng nhập trong kho khóa của Android (backend trả token riêng cho app, trình duyệt vẫn dùng cookie `HttpOnly`).
 
 **Cài đặt thông báo** chỉnh giờ và tiếng cho nhắc công việc và nhắc viết nhật ký, lưu riêng trên từng máy. Hai file chuông nằm ở `public/` cho iPhone và `android/app/src/main/res/raw/` cho Android, phải giống nhau. Tiếng **Báo thức** dùng báo thức thật của iPhone từ iOS 26 (`ios/App/App/DayTrailAlarmPlugin.swift`), kêu cả khi máy im lặng; máy khác dùng thông báo với chuông dài 28 giây.
+
+Mỗi việc được nhắc trước giờ bắt đầu và nhắc thêm lần nữa khi đến giờ (tắt được). Trên lời nhắc có nút **Xong việc này** và **Nhắc lại sau 10 phút**. Điện thoại tự giữ các lời nhắc trong 7 ngày tới, tối đa 60 lời nhắc, nên app đóng vẫn báo; việc tạo ở máy khác được đặt lời nhắc khi mở app.
+
+**Tiện ích Việc tiếp theo** cho màn hình chính iPhone (iOS 17 trở lên) nằm ở `ios/App/DayTrailWidget`. App gửi việc của 7 ngày tới qua `src/native/widget.ts`, lưu trong Keychain vì chữ ký Apple ID miễn phí không có App Group. GitHub Actions tạo thêm một IPA không có tiện ích, dùng khi máy không cài được bản đầy đủ.
 
 Cần Android Studio. Đóng gói bản thử:
 

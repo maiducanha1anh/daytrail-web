@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
 import { confirmAction } from '../../confirm'
 import { mediaApi } from '../media/api'
-import { MediaView } from '../media/MediaView'
+import { loadImage } from '../media/images'
+import { ClipBadge, MediaView } from '../media/MediaView'
+import { PrivateImage } from '../media/PrivateImage'
 import type { MediaAsset } from '../media/types'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate } from '../tasks/date'
@@ -87,6 +89,19 @@ export function MomentViewer({ date, image, images, isCover, onChanged, onClose,
     if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(touch.clientY - start.y) * 1.5) move(x > 0 ? -1 : 1)
   }
 
+  // The neighbours are fetched ahead, so stepping through a day does not wait.
+  useEffect(() => {
+    for (const next of [images[index + 1], images[index - 1]]) {
+      if (next && !next.videoUrl) void loadImage(next.fullUrl).catch(() => undefined)
+    }
+  }, [images, index])
+
+  const currentRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const strip = currentRef.current?.parentElement
+    if (strip && currentRef.current) strip.scrollLeft = currentRef.current.offsetLeft - (strip.clientWidth - currentRef.current.clientWidth) / 2
+  }, [])
+
   const time = momentTime(image.createdAt, date)
   return <DialogFrame labelledBy="moment-viewer-title" onClose={() => void leave(onClose)} wide>
     <div className="dialog-heading"><h2 id="moment-viewer-title">{time ? `Khoảnh khắc lúc ${time}` : 'Khoảnh khắc'}</h2><p>{formatLocalDate(date)}{images.length > 1 && ` · ${index + 1}/${images.length}`}</p></div>
@@ -95,6 +110,10 @@ export function MomentViewer({ date, image, images, isCover, onChanged, onClose,
       {index > 0 && <button className="moment-step previous" type="button" disabled={Boolean(busy)} onClick={() => move(-1)} aria-label="Ảnh trước">‹</button>}
       {index < images.length - 1 && <button className="moment-step next" type="button" disabled={Boolean(busy)} onClick={() => move(1)} aria-label="Ảnh sau">›</button>}
     </div>
+    {images.length > 1 && <div className="day-photo-strip viewer-strip">{images.map((item, position) => <button type="button" key={item.id} ref={item.id === image.id ? currentRef : undefined} className={item.id === image.id ? 'is-cover' : ''} aria-current={item.id === image.id} disabled={Boolean(busy)} onClick={() => { if (item.id !== image.id) void leave(() => onSelect(item)) }} aria-label={`Ảnh ${position + 1}`}>
+      <PrivateImage path={item.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />
+      <ClipBadge image={item} />
+    </button>)}</div>}
     {isCover ? <p className="cover-note">Ảnh đại diện của ngày này trong lịch</p> : <button className="secondary-button cover-button" type="button" disabled={Boolean(busy)} onClick={() => void chooseCover()}>{busy === 'choosing' ? 'Đang đổi…' : 'Đặt làm ảnh đại diện của ngày'}</button>}
     <label className="field media-caption"><span>Chú thích</span><textarea rows={2} maxLength={500} value={caption} disabled={Boolean(busy)} onChange={(event) => setCaption(event.target.value)} /></label>
     {error && <p className="form-message error" role="alert">{error}</p>}

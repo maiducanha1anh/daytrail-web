@@ -1,14 +1,31 @@
 import { ApiError, apiRequest } from '../../api'
+import { keptAnswer } from '../../kept'
 import type { MediaAsset } from '../media/types'
 
 export type MomentDay = { coverImageId: string | null; date: string; images: MediaAsset[] }
 
+export type MomentCover = { date: string; image: MediaAsset; imageCount: number }
+export type MomentPage = { days: MomentDay[]; nextBefore: string | null }
+
+const coversPath = (month: string) => `/api/moments/covers?month=${encodeURIComponent(month)}`
+const dayPath = (date: string) => `/api/moments/${encodeURIComponent(date)}/images`
+const listPath = (before?: string) => `/api/moments${before ? `?before=${encodeURIComponent(before)}` : ''}`
+
 export const momentApi = {
+  keptCovers(month: string) {
+    return keptAnswer<{ covers: MomentCover[] }>(coversPath(month))?.covers
+  },
+  keptDay(date: string) {
+    return keptAnswer<MomentDay>(dayPath(date))
+  },
+  keptList() {
+    return keptAnswer<MomentPage>(listPath())
+  },
   covers(month: string, signal?: AbortSignal) {
-    return apiRequest<{ covers: { date: string; image: MediaAsset; imageCount: number }[] }>(`/api/moments/covers?month=${encodeURIComponent(month)}`, { signal })
+    return apiRequest<{ covers: MomentCover[] }>(coversPath(month), { signal })
   },
   day(date: string, signal?: AbortSignal) {
-    return apiRequest<MomentDay>(`/api/moments/${encodeURIComponent(date)}/images`, { signal })
+    return apiRequest<MomentDay>(dayPath(date), { signal })
   },
   chooseCover(date: string, imageId: string) {
     return apiRequest<MomentDay>(`/api/moments/${encodeURIComponent(date)}/cover`, {
@@ -18,7 +35,7 @@ export const momentApi = {
     })
   },
   list(before?: string, signal?: AbortSignal) {
-    return apiRequest<{ days: MomentDay[]; nextBefore: string | null }>(`/api/moments${before ? `?before=${encodeURIComponent(before)}` : ''}`, { signal })
+    return apiRequest<MomentPage>(listPath(before), { signal })
   },
 }
 

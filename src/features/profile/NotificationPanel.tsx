@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { type AlertSound, testAlert } from '../../native/alertSound'
+import { useEffect, useState } from 'react'
+import { type AlertSound, notificationsAllowed, testAlert } from '../../native/alertSound'
+import { isNativeApp } from '../../native/platform'
 import { reminderSound, reminderTimeOfDay, setReminder } from '../../native/reminder'
-import { setTaskReminder, TASK_REMINDER_MINUTES, taskReminderMinutes, type TaskSound, taskReminderSound } from '../../native/taskReminders'
+import { nextTaskReminder, remindsAtStart, setTaskReminder, TASK_REMINDER_MINUTES, taskReminderMinutes, type TaskSound, taskReminderSound } from '../../native/taskReminders'
 import { ChoiceField } from '../../pickers/ChoiceField'
 import { TimeField } from '../../pickers/TimeField'
 
@@ -26,14 +27,23 @@ const journalSounds: { label: string; value: AlertSound }[] = [
   { label: 'Báo thức', value: 'alarm' },
 ]
 
+const nextTime = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', hour: '2-digit', minute: '2-digit', month: '2-digit', weekday: 'short' })
+
 /** When and how this phone reminds; the choices stay on the phone. */
 export function NotificationPanel() {
   const [minutes, setMinutes] = useState(taskReminderMinutes)
+  const [atStart, setAtStart] = useState(remindsAtStart)
+  const [next, setNext] = useState(nextTaskReminder)
+  const [allowed, setAllowed] = useState(true)
   const [taskSound, setTaskSound] = useState(taskReminderSound)
   const [time, setTime] = useState(reminderTimeOfDay)
   const [sound, setSound] = useState(reminderSound)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ error: boolean; text: string }>()
+
+  useEffect(() => {
+    if (isNativeApp) void notificationsAllowed().then(setAllowed, () => undefined)
+  }, [])
 
   async function run(work: () => Promise<string | undefined>, fallback: string) {
     setSaving(true)
@@ -48,11 +58,15 @@ export function NotificationPanel() {
     }
   }
 
-  const changeTasks = (nextMinutes: number | null, nextSound: TaskSound) => run(async () => {
+  const changeTasks = (nextMinutes: number | null, nextSound: TaskSound, nextAtStart = atStart) => run(async () => {
     try {
-      if (!await setTaskReminder(nextMinutes, nextSound)) return BLOCKED
+      const accepted = await setTaskReminder(nextMinutes, nextSound, nextAtStart)
+      setAllowed(accepted || nextMinutes === null)
+      if (!accepted) return BLOCKED
     } finally {
       setMinutes(taskReminderMinutes())
+      setAtStart(remindsAtStart())
+      setNext(nextTaskReminder())
       setTaskSound(taskReminderSound())
     }
   }, 'Đã lưu lựa chọn nhưng chưa cập nhật được lời nhắc. DayTrail sẽ thử lại khi có mạng và bạn mở lại app.')
@@ -78,10 +92,16 @@ export function NotificationPanel() {
     <div className="field"><label htmlFor="task-reminder-minutes">Nhắc trước giờ bắt đầu</label>
       <ChoiceField<number | null> id="task-reminder-minutes" label="Nhắc trước giờ bắt đầu" options={minuteOptions} value={minutes} disabled={saving} onChange={(next) => void changeTasks(next, taskSound)} />
     </div>
+    {minutes !== null && minutes > 0 && <div className="field"><label htmlFor="task-reminder-start">Khi đến giờ</label>
+      <ChoiceField<'off' | 'on'> id="task-reminder-start" label="Khi đến giờ" options={[{ label: 'Nhắc thêm lần nữa', value: 'on' }, { label: 'Không nhắc thêm', value: 'off' }]} value={atStart ? 'on' : 'off'} disabled={saving} onChange={(choice) => void changeTasks(minutes, taskSound, choice === 'on')} />
+    </div>}
     {minutes !== null && <div className="field"><label htmlFor="task-reminder-sound">Tiếng nhắc</label>
       <ChoiceField<TaskSound> id="task-reminder-sound" label="Tiếng nhắc công việc" options={taskSounds} value={taskSound} disabled={saving} onChange={(next) => void changeTasks(minutes, next)} />
       <button className="text-button" type="button" disabled={saving} onClick={() => void test(taskSound === 'priority' ? 'alarm' : taskSound)}>Nghe thử</button>
     </div>}
+    {minutes !== null && (allowed
+      ? <p className="next-reminder" role="status">{next ? <>Lời nhắc tới: <strong>{nextTime.format(next.at)}</strong>, {next.name}</> : 'Chưa có việc nào sắp tới cần nhắc.'}</p>
+      : <p className="form-message error" role="alert">{BLOCKED}</p>)}
     <p className="field-help">Nhắc các việc chưa xong trong 7 ngày tới. Việc tạo trên web sẽ được nhắc sau khi bạn mở app.</p>
     <h3>Nhắc viết nhật ký</h3>
     <div className="field"><label htmlFor="journal-reminder">Mỗi ngày</label>

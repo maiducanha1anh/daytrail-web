@@ -1,3 +1,4 @@
+import { keepAnswer, keptPeriod } from './kept'
 import { isNativeApp } from './native/platform'
 import { clearSessionToken, saveSessionToken, sessionToken } from './native/session'
 import { serverAnswered, serverAwake } from './native/wake'
@@ -47,6 +48,7 @@ const credentials: RequestCredentials = isNativeApp ? 'omit' : 'include'
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}) {
   let response: Response
+  const period = keptPeriod()
   await serverAwake(apiBase)
   try {
     response = await fetch(`${apiBase}${path}`, {
@@ -83,6 +85,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}) {
     throw new ApiError(message, response.status, 'http', code)
   }
 
+  if (!init.method) keepAnswer(path, body, period)
   return body as T
 }
 

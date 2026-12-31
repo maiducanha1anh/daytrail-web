@@ -1,17 +1,26 @@
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { addDays, todayKey } from '../features/tasks/date'
 import { taskApi } from '../features/tasks/api'
+import { announceTasksChangedOutside } from '../features/tasks/changes'
 import type { Task } from '../features/tasks/types'
 import { replaceAlarms } from './alarm'
 import { type AlertSound, requestAlertPermission, soundFields } from './alertSound'
 import { isNativeApp } from './platform'
+import { showOnWidget } from './widget'
 
 // Private: a phone set to hide sensitive content does not show the task on its lock screen.
 const CHANNEL = { id: 'task-start', name: 'Nhắc công việc', visibility: 0 } as const
 const STORAGE_KEY = 'daytrail-task-reminder-minutes'
 const SOUND_KEY = 'daytrail-task-reminder-sound'
+const AT_START_KEY = 'daytrail-task-reminder-at-start'
+const NEXT_KEY = 'daytrail-next-task-reminder'
 /** Lower ids belong to the daily journal reminder. */
 const FIRST_ID = 1_000
+/** Reminders the user postponed. They stay when the others are planned again. */
+const FIRST_SNOOZED_ID = 100
+const SNOOZED_IDS = 800
+export const SNOOZE_MINUTES = 10
+const ACTIONS = 'task-reminder'
 /** The phone keeps these alarms without the app, so opening DayTrail once a week is enough. */
 const DAYS_AHEAD = 7
 const MAX_SCHEDULED = 60
@@ -35,23 +44,46 @@ export function taskReminderSound(): TaskSound {
   return sound === 'soft' || sound === 'alarm' || sound === 'priority' ? sound : 'default'
 }
 
-/** When to remind about a task, or undefined when it is done, started or was already reminded. */
-export function reminderTime(task: Task, minutes: number, now: Date) {
-  if (task.completed) return undefined
-  const start = new Date(`${task.date}T${task.startTime}:00`)
-  const early = new Date(start.getTime() - minutes * 60_000)
-  if (early > now) return early
-  // Planned at the last minute: the early reminder never rang, so remind at the start instead.
-  if (start > now && new Date(task.updatedAt) > early) return start
-  return undefined
+/** Whether an early reminder is followed by another one when the task starts. */
+export const remindsAtStart = () => localStorage.getItem(AT_START_KEY) !== 'off'
+
+export type NextReminder = { at: number; name: string }
+
+/** The first reminder now waiting on this phone, to show that it is really set. */
+export function nextTaskReminder(): NextReminder | undefined {
+  try {
+    const next = JSON.parse(localStorage.getItem(NEXT_KEY) ?? 'null') as NextReminder | null
+    return next && next.at > Date.now() ? next : undefined
+  } catch {
+    return undefined
+  }
 }
 
-async function cancelScheduled() {
+/** When to remind about a task; empty when it is done, started or was already reminded. */
+export function reminderTimes(task: Task, minutes: number, atStart: boolean, now: Date): Date[] {
+  if (task.completed) return []
+  const start = new Date(`${task.date}T${task.startTime}:00`)
+  const early = new Date(start.getTime() - minutes * 60_000)
+  if (early > now) return atStart && minutes > 0 ? [early, start] : [early]
+  // Planned at the last minute: the early reminder never rang, so remind at the start instead.
+  return start > now && (atStart || new Date(task.updatedAt) > early) ? [start] : []
+}
+
+const isSnoozed = (id: number) => id >= FIRST_SNOOZED_ID && id < FIRST_SNOOZED_ID + SNOOZED_IDS
+
+/** Postponed reminders stay for the given tasks, which are still to be done. */
+async function cancelScheduled(unfinished = new Set<string>()) {
+  localStorage.removeItem(NEXT_KEY)
   const { notifications } = await LocalNotifications.getPending()
-  const ids = notifications.filter(({ id }) => id >= FIRST_ID).map(({ id }) => ({ id }))
+  const ids = notifications.filter(({ extra, id }) => id >= FIRST_ID
+    || (isSnoozed(id) && !unfinished.has((extra as TaskExtra | undefined)?.taskId ?? ''))).map(({ id }) => ({ id }))
   if (ids.length > 0) await LocalNotifications.cancel({ notifications: ids })
   await replaceAlarms('tasks', [])
 }
+
+type TaskExtra = { name: string; startTime: string; taskId: string }
+
+const body = (startTime: string, atStart: boolean) => atStart ? `Đến giờ rồi, bắt đầu lúc ${startTime}` : `Bắt đầu lúc ${startTime}`
 
 let latest = 0
 let queue: Promise<unknown> = Promise.resolve()
@@ -69,35 +101,43 @@ export function syncTaskReminders() {
   if (!isNativeApp) return Promise.resolve()
   return enqueue(async (isCurrent) => {
     const minutes = taskReminderMinutes()
-    if (minutes === null) return cancelScheduled()
-    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+    if (minutes === null) await cancelScheduled()
     const today = todayKey()
     const tasks = await taskApi.listAllForRange(today, addDays(today, DAYS_AHEAD))
     if (!isCurrent()) return
+    await showOnWidget(tasks)
+    if (minutes === null || (await LocalNotifications.checkPermissions()).display !== 'granted') return
+    const atStart = remindsAtStart()
     const now = new Date()
     const upcoming = tasks
-      .flatMap((task) => {
-        const at = reminderTime(task, minutes, now)
-        return at ? [{ at, task }] : []
-      })
+      .flatMap((task) => reminderTimes(task, minutes, atStart, now).map((at) => ({ at, isStart: at.getTime() === new Date(`${task.date}T${task.startTime}:00`).getTime(), task })))
       .sort((left, right) => left.at.getTime() - right.at.getTime())
       .slice(0, MAX_SCHEDULED)
-    await cancelScheduled()
+    await cancelScheduled(new Set(tasks.filter((task) => !task.completed).map((task) => task.id)))
     if (upcoming.length === 0) return
+    await LocalNotifications.registerActionTypes({ types: [{ id: ACTIONS, actions: [
+      // Both open the app: a phone may not let a closed app finish its work in the background.
+      { foreground: true, id: 'done', title: 'Xong việc này' },
+      { foreground: true, id: 'snooze', title: `Nhắc lại sau ${SNOOZE_MINUTES} phút` },
+    ] }] })
     const choice = taskReminderSound()
     const ringing = upcoming.filter(({ task }) => choice === 'alarm' || (choice === 'priority' && task.priority === 'high'))
     const accepted = await replaceAlarms('tasks', ringing.map(({ at, task }) => ({ at: at.getTime(), title: `${task.startTime} ${task.name}` })))
     const alarms = new Set(ringing.slice(0, accepted))
     const rest = upcoming.filter((item) => !alarms.has(item))
+    const [next] = upcoming
+    localStorage.setItem(NEXT_KEY, JSON.stringify({ at: next.at.getTime(), name: next.task.name } satisfies NextReminder))
     if (rest.length === 0) return
     // Android lists every sound that was ever prepared in its settings, so only the needed ones are.
     const isLoud = (item: typeof rest[number]) => ringing.includes(item)
     const loud = rest.some(isLoud) ? await soundFields(CHANNEL, 'alarm') : undefined
     const usual = rest.every(isLoud) ? undefined : await soundFields(CHANNEL, choice === 'soft' ? 'soft' : 'default')
     await LocalNotifications.schedule({
-      notifications: rest.map((item, index) => ({ ...item, fields: isLoud(item) ? loud : usual, index })).map(({ at, fields, index, task }) => ({
+      notifications: rest.map((item, index) => ({ ...item, fields: isLoud(item) ? loud : usual, index })).map(({ at, fields, index, isStart, task }) => ({
         ...fields,
-        body: `Bắt đầu lúc ${task.startTime}`,
+        actionTypeId: ACTIONS,
+        body: body(task.startTime, isStart),
+        extra: { name: task.name, startTime: task.startTime, taskId: task.id } satisfies TaskExtra,
         id: FIRST_ID + index,
         schedule: { allowWhileIdle: true, at },
         title: task.name,
@@ -107,9 +147,10 @@ export function syncTaskReminders() {
 }
 
 /** Saves the choice for this phone. Returns false when the phone blocks notifications. */
-export async function setTaskReminder(minutes: number | null, sound: TaskSound) {
+export async function setTaskReminder(minutes: number | null, sound: TaskSound, atStart = remindsAtStart()) {
   if (minutes !== null && !await requestAlertPermission(sound === 'priority' ? 'alarm' : sound)) return false
   localStorage.setItem(SOUND_KEY, sound)
+  localStorage.setItem(AT_START_KEY, atStart ? 'on' : 'off')
   localStorage.setItem(STORAGE_KEY, minutes === null ? 'off' : String(minutes))
   await syncTaskReminders()
   return true
@@ -126,5 +167,38 @@ export async function requestTaskReminderPermission() {
 /** After logging out, nothing about the account's tasks may ring on this phone. */
 export function clearTaskReminders() {
   if (!isNativeApp) return Promise.resolve()
-  return enqueue(cancelScheduled)
+  return enqueue(async () => {
+    await showOnWidget(undefined)
+    await cancelScheduled()
+  })
+}
+
+/** Reminds about the same task again in a few minutes. */
+async function snooze(task: TaskExtra) {
+  const choice = taskReminderSound()
+  await LocalNotifications.schedule({
+    notifications: [{
+      ...await soundFields(CHANNEL, choice === 'alarm' ? 'alarm' : choice === 'soft' ? 'soft' : 'default'),
+      actionTypeId: ACTIONS,
+      body: `Nhắc lại, giờ bắt đầu là ${task.startTime}`,
+      extra: task,
+      id: FIRST_SNOOZED_ID + Math.floor(Date.now() / 1_000) % SNOOZED_IDS,
+      schedule: { allowWhileIdle: true, at: new Date(Date.now() + SNOOZE_MINUTES * 60_000) },
+      title: task.name,
+    }],
+  })
+}
+
+/** Does what a button on a task reminder says, and returns what to tell the user. Undefined for a plain tap. */
+export async function answerTaskReminder(actionId: string, extra: unknown) {
+  const task = extra as TaskExtra | undefined
+  if (!task?.taskId) return undefined
+  if (actionId === 'done') {
+    await taskApi.setCompletion(task.taskId, true)
+    announceTasksChangedOutside()
+    return `Đã xong: ${task.name}`
+  }
+  if (actionId !== 'snooze') return undefined
+  await snooze(task)
+  return `Sẽ nhắc lại sau ${SNOOZE_MINUTES} phút.`
 }

@@ -88,12 +88,12 @@ export function TaskCollection({ acceptTask, allowCreate, date, error, loading, 
       <p>{tasks.length === 0 ? (allowCreate ? 'Bắt đầu bằng một kế hoạch vừa sức cho ngày đã chọn.' : 'Hãy sang Lịch để lập kế hoạch cho hôm nay.') : 'Hãy chọn bộ lọc khác để xem các công việc còn lại.'}</p>
       {onPlanInCalendar && <button className="secondary-button" type="button" onClick={onPlanInCalendar}>Mở Lịch</button>}
     </div> : <ul className="task-list">
-      {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'is-completed' : ''}>
+      {visibleTasks.map((task) => ({ task, completed: task.completed !== (togglingId === task.id) })).map(({ completed, task }) => <li key={task.id} className={completed ? 'is-completed' : ''}>
         <button className="task-main" type="button" onClick={() => setSelectedTask(task)}>
           <span className="task-time">{task.startTime}<small>{task.endTime}</small></span>
           <span className="task-copy"><strong>{task.name}</strong>{(task.priority === 'high' || task.group || task.recurrence) && <span>{task.priority === 'high' && <em className="priority-badge">Quan trọng</em>}{task.group}{task.recurrence && <em className="repeat-badge">↻ {repeatLabel[task.recurrence.frequency]}</em>}</span>}</span>
         </button>
-        <button className="task-toggle" type="button" role="checkbox" aria-checked={task.completed} aria-label={`Hoàn thành ${task.name}`} disabled={togglingId === task.id} onClick={() => void handleToggle(task)}><span aria-hidden="true">✓</span></button>
+        <button className="task-toggle" type="button" role="checkbox" aria-checked={completed} aria-label={`Hoàn thành ${task.name}`} disabled={togglingId === task.id} onClick={() => void handleToggle(task)}><span aria-hidden="true">✓</span></button>
       </li>)}
     </ul>}
 

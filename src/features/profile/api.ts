@@ -1,13 +1,14 @@
 import { apiRequest } from '../../api'
+import { keepAnswer } from '../../kept'
 import type { Profile, ProfileDraft, ProfileImage } from './types'
 
 export const profileApi = {
   get(signal?: AbortSignal) {
     return apiRequest<{ profile: Profile }>('/api/profile', { signal })
   },
-  update(draft: ProfileDraft, signal?: AbortSignal) {
+  async update(draft: ProfileDraft, signal?: AbortSignal) {
     const images = [...(draft.avatar ? [draft.avatar] : []), ...draft.decorations]
-    return apiRequest<{ profile: Profile }>('/api/profile', {
+    const result = await apiRequest<{ profile: Profile }>('/api/profile', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -22,6 +23,8 @@ export const profileApi = {
       }),
       signal,
     })
+    keepAnswer('/api/profile', result)
+    return result
   },
   upload(file: File, role: 'avatar' | 'decoration', caption: string, clientUploadId: string, signal?: AbortSignal) {
     const body = new FormData()

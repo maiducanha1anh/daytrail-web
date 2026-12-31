@@ -24,10 +24,10 @@ export function reminderSound(): AlertSound {
   return sound === 'soft' || sound === 'alarm' ? sound : 'default'
 }
 
-/** Calls back when the user taps the reminder, including when that tap started the app. */
-export function onReminderOpened(callback: () => void) {
+/** Calls back when the user taps a reminder or one of its buttons, including when that started the app. */
+export function onReminderOpened(callback: (actionId: string, extra: unknown) => void) {
   if (!isNativeApp) return () => undefined
-  const listener = LocalNotifications.addListener('localNotificationActionPerformed', callback)
+  const listener = LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => callback(actionId, notification.extra))
   return () => void listener.then((handle) => handle.remove())
 }
 

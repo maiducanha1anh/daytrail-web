@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
 import { JournalEditor } from '../journals/JournalEditor'
 import { PrivateImage } from '../media/PrivateImage'
@@ -59,7 +59,7 @@ export function YearView({ error, loading, onOpenMonth, onRetry, summaries, year
   return <section className="content-card calendar-main-view" aria-labelledby="year-view-title">
     <h2 className="sr-only" id="year-view-title">Tổng quan năm {year}</h2>
     <RangeFeedback error={error} loading={loading} onRetry={onRetry} />
-    {!loading && !error && <div className="year-grid">{months.map((item) => <button key={item.month} type="button" className="year-month-card" onClick={() => onOpenMonth(item.month)}>
+    {!loading && (!error || summaries.length > 0) && <div className="year-grid">{months.map((item) => <button key={item.month} type="button" className="year-month-card" onClick={() => onOpenMonth(item.month)}>
       <span>Tháng {item.month + 1}</span>
       {item.total === 0 ? <strong>Chưa có việc</strong> : <><strong>{item.total} công việc</strong><small>{item.completed}/{item.total} hoàn thành · {item.percentage}%</small><span className="month-progress"><i style={{ width: `${item.percentage}%` }} /></span></>}
     </button>)}</div>}
@@ -92,10 +92,28 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
     return all.slice(35).some((cell) => cell.inMonth) ? all : all.slice(0, 35)
   }, [month, year])
   const byDate = useMemo(() => summaryMap(summaries), [summaries])
+  const monthRef = useRef<HTMLElement>(null)
+  const dayRef = useRef<HTMLElement>(null)
+
+  function scrollTo(element: HTMLElement | null) {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    element?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+  }
+
+  function pickDay(date: string) {
+    onSelectDate(date)
+    window.requestAnimationFrame(() => {
+      const month = monthRef.current
+      const day = dayRef.current
+      // On wide screens the day is next to the month and already in view.
+      if (month && day && day.getBoundingClientRect().top >= month.getBoundingClientRect().bottom) scrollTo(day)
+    })
+  }
+
   const photos = useDayCovers(`${year}-${String(month + 1).padStart(2, '0')}`, photoRevision, onUnauthorized)
   const moods = useMonthMoods(`${year}-${String(month + 1).padStart(2, '0')}`, onUnauthorized)
   return <div className="calendar-view-stack month-calendar-split">
-    <section className="content-card calendar-main-view" aria-labelledby="month-view-title">
+    <section ref={monthRef} className="content-card calendar-main-view" aria-labelledby="month-view-title">
       <h2 className="sr-only" id="month-view-title">{monthLabel(year, month)}</h2>
       <RangeFeedback error={error} loading={loading} onRetry={onRetry} />
       <div className="month-view-weekdays" aria-hidden="true">{monthWeekDays.map((day) => <span key={day}>{day}</span>)}</div>
@@ -104,7 +122,7 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
         const cover = cell.inMonth ? photos?.covers.get(cell.key) : undefined
         const mood = cell.inMonth ? moods?.get(cell.key) : undefined
         const tasks = cell.inMonth && summary && summary.total > 0 ? summary : undefined
-        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => onSelectDate(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}${mood ? `, tâm trạng: ${moodLabel(mood)}` : ''}`}>
+        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => pickDay(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}${mood ? `, tâm trạng: ${moodLabel(mood)}` : ''}`}>
           {cover && <PrivateImage className="month-day-photo" path={cover.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />}
           <span className="month-day-number">{cell.day}</span>
           {mood && <MoodFace mood={mood} />}
@@ -114,8 +132,8 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
       {moods && <MonthMoods byDate={moods} />}
       {photos?.failed && <p className="field-help" role="status">Chưa tải được ảnh của tháng này.</p>}
     </section>
-    <section className="content-card calendar-selected-day" aria-labelledby="month-selected-title">
-      <div className="section-heading"><div><p className="eyebrow">Ngày đã chọn</p><h2 id="month-selected-title">{formatLocalDate(selectedDate)}</h2></div><button className="secondary-button" type="button" onClick={onOpenDay}>Mở chế độ Ngày</button></div>
+    <section ref={dayRef} className="content-card calendar-selected-day" aria-labelledby="month-selected-title">
+      <div className="section-heading"><div><p className="eyebrow">Ngày đã chọn</p><h2 id="month-selected-title">{formatLocalDate(selectedDate)}</h2></div><div className="selected-day-actions"><button className="secondary-button" type="button" onClick={onOpenDay}>Mở chế độ Ngày</button><button className="text-button back-to-month" type="button" onClick={() => scrollTo(monthRef.current)}>↑ Về lịch</button></div></div>
       <DayPhotos key={selectedDate} date={selectedDate} revision={photoRevision} onChanged={onPhotosChanged} onUnauthorized={onUnauthorized} />
       <TaskCollection date={selectedDate} tasks={taskDay.tasks} loading={taskDay.loading} error={taskDay.error} reload={taskDay.reload} acceptTask={acceptTask} removeTask={removeTask} onSeriesChanged={onSeriesChanged} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />
     </section>
@@ -151,7 +169,7 @@ export function WeekView({ error, from, loading, onOpenDay, onRetry, onSeriesCha
     <div className="section-heading"><h2 id="week-view-title">Kế hoạch trong tuần</h2></div>
     {seriesNotice && <div className="form-message success collection-notice" role="status">{seriesNotice}</div>}
     <RangeFeedback error={error} loading={loading} onRetry={onRetry} />
-    {!loading && !error && <div className="week-board">{dates.map((date, index) => <section key={date} className={`week-day-column ${date === today ? 'today' : ''}`}>
+    {!loading && (!error || tasks.length > 0) && <div className="week-board">{dates.map((date, index) => <section key={date} className={`week-day-column ${date === today ? 'today' : ''}`}>
       <button className="week-day-heading" type="button" onClick={() => onOpenDay(date)}><span>{weekDays[index]}</span><strong>{formatLocalDate(date, { day: '2-digit', month: '2-digit' })}</strong></button>
       <div className="week-task-stack">{(grouped.get(date) ?? []).map((task) => <button key={task.id} type="button" className={`week-task ${task.completed ? 'completed' : ''}`} onClick={() => setSelectedTask(task)}>
         <span>{task.startTime}–{task.endTime}</span><strong>{task.name}</strong><small>{task.completed ? 'Đã hoàn thành' : 'Chưa làm'}{task.recurrence ? ` · ↻ ${repeatLabel[task.recurrence.frequency]}` : ''}</small>

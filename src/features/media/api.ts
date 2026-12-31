@@ -1,4 +1,5 @@
 import { apiBlobRequest, apiRequest } from '../../api'
+import { forgetImage } from './images'
 import type { MediaAsset, MediaOwner } from './types'
 
 type UploadResponse = { image: MediaAsset; journalVersion?: number }
@@ -38,8 +39,8 @@ export const mediaApi = {
       signal,
     })
   },
-  delete(owner: MediaOwner, image: MediaAsset, signal?: AbortSignal) {
-    return apiRequest<DeleteResponse>(`/api/images/${encodeURIComponent(image.id)}`, {
+  async delete(owner: MediaOwner, image: MediaAsset, signal?: AbortSignal) {
+    const result = await apiRequest<DeleteResponse>(`/api/images/${encodeURIComponent(image.id)}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -48,6 +49,8 @@ export const mediaApi = {
       }),
       signal,
     })
+    forgetImage(image)
+    return result
   },
   file(path: string, signal?: AbortSignal) {
     return apiBlobRequest(path, signal)

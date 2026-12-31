@@ -13,8 +13,8 @@ export function ClipPlayer({ className = '', label, src }: { className?: string;
 
 /** The full photo, or the clip when the moment has one. */
 export function MediaView({ alt, className, image, onUnauthorized }: { alt: string; className?: string; image: MediaAsset; onUnauthorized: () => void }) {
-  if (!image.videoUrl) return <PrivateImage className={className} path={image.fullUrl} alt={alt} onUnauthorized={onUnauthorized} />
-  return <PrivateImage className={className} path={image.videoUrl} alt={alt} onUnauthorized={onUnauthorized} failure="Chưa tải được video.">{(url) => <ClipPlayer src={url} label={alt} />}</PrivateImage>
+  if (!image.videoUrl) return <PrivateImage className={className} path={image.fullUrl} preview={image.thumbnailUrl} alt={alt} onUnauthorized={onUnauthorized} />
+  return <PrivateImage className={className} path={image.videoUrl} preview={image.thumbnailUrl} alt={alt} onUnauthorized={onUnauthorized} failure="Chưa tải được video.">{(url) => <ClipPlayer src={url} label={alt} />}</PrivateImage>
 }
 
 /** Marks a thumbnail that opens a clip. */

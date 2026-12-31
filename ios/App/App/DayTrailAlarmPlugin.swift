@@ -47,10 +47,11 @@ class DayTrailAlarmPlugin: CAPInstancePlugin, CAPBridgedPlugin {
     }
 }
 
-/// Registers the plugin above; Capacitor only finds plugins from packages on its own.
+/// Registers the app's own plugins; Capacitor only finds plugins from packages on its own.
 class DayTrailViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(DayTrailAlarmPlugin())
+        bridge?.registerPluginInstance(DayTrailWidgetPlugin())
     }
 }
 

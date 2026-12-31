@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { useAutoRetry } from '../../useAutoRetry'
 import { confirmAction } from '../../confirm'
 import type { GuardRegistrar } from '../../navigation'
 import { ClipBadge, MediaView } from '../media/MediaView'
@@ -7,7 +8,7 @@ import { PrivateImage } from '../media/PrivateImage'
 import type { MediaAsset } from '../media/types'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { addDays, endOfWeek, formatLocalDate, moveToMonth, moveToYear, parseLocalDate, startOfWeek, toLocalDateKey, todayKey } from '../tasks/date'
-import { journeyApi } from './api'
+import { journeyApi, keptJourney } from './api'
 import { AlbumCover, MemoryDayCard } from './JourneyCards'
 import { AlbumSettingsDialog, PhaseDialog } from './JourneyDialogs'
 import type { JourneyDayResponse, JourneyDaysResponse, JourneyMonthResponse, JourneyPhase, JourneyView, JourneyYearResponse } from './types'
@@ -82,7 +83,7 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
   const [daysData, setDaysData] = useState<JourneyDaysResponse>()
   const [dayData, setDayData] = useState<JourneyDayResponse>()
   const [showAllMonthDays, setShowAllMonthDays] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -127,15 +128,29 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
     return () => window.removeEventListener('popstate', pop)
   }, [initial])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (keepError = false) => {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
     const requestId = ++requestRef.current
-    setLoading(true)
-    setError('')
+    if (!keepError) setError('')
+    const parsed = parseLocalDate(anchor) ?? new Date()
+    const show = (result: JourneyDayResponse | JourneyDaysResponse | JourneyMonthResponse | JourneyYearResponse) => {
+      if (view === 'year') setYearData(result as JourneyYearResponse)
+      else if (view === 'month') setMonthData(result as JourneyMonthResponse)
+      else if (view === 'week') setDaysData(result as JourneyDaysResponse)
+      else setDayData(result as JourneyDayResponse)
+    }
+    const kept = view === 'year'
+      ? keptJourney.year(parsed.getFullYear())
+      : view === 'month'
+        ? keptJourney.month(parsed.getFullYear(), parsed.getMonth() + 1)
+        : view === 'week'
+          ? keptJourney.days(from, to)
+          : keptJourney.day(anchor)
+    if (kept) show(kept)
+    setLoading(!kept)
     try {
-      const parsed = parseLocalDate(anchor) ?? new Date()
       const result = view === 'year'
         ? await journeyApi.year(parsed.getFullYear(), controller.signal)
         : view === 'month'
@@ -144,10 +159,8 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
             ? await journeyApi.days(from, to, 1, controller.signal)
             : await journeyApi.day(anchor, controller.signal)
       if (controller.signal.aborted || requestId !== requestRef.current) return
-      if (view === 'year') setYearData(result as JourneyYearResponse)
-      else if (view === 'month') setMonthData(result as JourneyMonthResponse)
-      else if (view === 'week') setDaysData(result as JourneyDaysResponse)
-      else setDayData(result as JourneyDayResponse)
+      show(result)
+      setError('')
     } catch (caught) {
       if (controller.signal.aborted || requestId !== requestRef.current) return
       if (caught instanceof ApiError && caught.status === 401) onUnauthorized()
@@ -161,6 +174,8 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
     const timer = window.setTimeout(() => void load(), 0)
     return () => { window.clearTimeout(timer); requestRef.current += 1; controllerRef.current?.abort() }
   }, [load])
+
+  useAutoRetry(error !== '', () => void load(true))
 
   async function loadAllMonthDays(page = 1) {
     if (loadingMore) return

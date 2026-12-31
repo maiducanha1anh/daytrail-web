@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api'
-import { journeyApi } from '../journey/api'
+import { journeyApi, keptJourney } from '../journey/api'
 import { MemoryDayCard } from '../journey/JourneyCards'
 import type { JourneyMemory } from '../journey/types'
 
@@ -11,7 +11,7 @@ function ago(months: number) {
 
 /** What was written or photographed on this day before; nothing at all when there is none. */
 export function Memories({ date, onOpen, onUnauthorized }: { date: string; onOpen: (date: string) => void; onUnauthorized: () => void }) {
-  const [memories, setMemories] = useState<JourneyMemory[]>([])
+  const [memories, setMemories] = useState<JourneyMemory[]>(() => keptJourney.memories(date) ?? [])
   useEffect(() => {
     const controller = new AbortController()
     journeyApi.memories(date, controller.signal).then((result) => setMemories(result.memories)).catch((error: unknown) => {

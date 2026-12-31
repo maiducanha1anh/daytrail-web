@@ -22,6 +22,11 @@ export async function soundFields(channel: Channel, sound: AlertSound) {
   return { channelId, sound: file ?? 'default' }
 }
 
+/** Whether the phone lets DayTrail notify, without asking. Not decided yet counts as allowed. */
+export async function notificationsAllowed() {
+  return (await LocalNotifications.checkPermissions()).display !== 'denied'
+}
+
 /** Asks for everything a sound needs. Returns false when the phone blocks notifications. */
 export async function requestAlertPermission(sound: AlertSound) {
   if (!isNativeApp) return false

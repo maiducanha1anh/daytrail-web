@@ -17,7 +17,37 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		DA17A1A12FF0000100000002 /* DayTrailAlarmPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA17A1A12FF0000100000001 /* DayTrailAlarmPlugin.swift */; };
+		DA17A1A22FF0000100000011 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA17A1A22FF0000100000001 /* WidgetStore.swift */; };
+		DA17A1A22FF0000100000012 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA17A1A22FF0000100000001 /* WidgetStore.swift */; };
+		DA17A1A22FF0000100000013 /* DayTrailWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA17A1A22FF0000100000002 /* DayTrailWidgetPlugin.swift */; };
+		DA17A1A22FF0000100000014 /* NextTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA17A1A22FF0000100000003 /* NextTask.swift */; };
+		DA17A1A22FF0000100000015 /* DayTrailWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA17A1A22FF0000100000004 /* DayTrailWidget.swift */; };
+		DA17A1A22FF0000100000016 /* DayTrailWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DA17A1A22FF0000100000006 /* DayTrailWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DA17A1A22FF0000100000020 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DA17A1A22FF0000100000030;
+			remoteInfo = DayTrailWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		DA17A1A22FF0000100000021 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				DA17A1A22FF0000100000016 /* DayTrailWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -32,6 +62,12 @@
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		DA17A1A12FF0000100000001 /* DayTrailAlarmPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTrailAlarmPlugin.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		DA17A1A22FF0000100000001 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		DA17A1A22FF0000100000002 /* DayTrailWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTrailWidgetPlugin.swift; sourceTree = "<group>"; };
+		DA17A1A22FF0000100000003 /* NextTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextTask.swift; sourceTree = "<group>"; };
+		DA17A1A22FF0000100000004 /* DayTrailWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTrailWidget.swift; sourceTree = "<group>"; };
+		DA17A1A22FF0000100000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		DA17A1A22FF0000100000006 /* DayTrailWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DayTrailWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -43,6 +79,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DA17A1A22FF0000100000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -51,6 +94,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				DA17A1A22FF0000100000023 /* DayTrailWidget */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -59,6 +103,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				DA17A1A22FF0000100000006 /* DayTrailWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +113,8 @@
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				DA17A1A12FF0000100000001 /* DayTrailAlarmPlugin.swift */,
+				DA17A1A22FF0000100000002 /* DayTrailWidgetPlugin.swift */,
+				DA17A1A22FF0000100000001 /* WidgetStore.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -80,6 +127,16 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		DA17A1A22FF0000100000023 /* DayTrailWidget */ = {
+			isa = PBXGroup;
+			children = (
+				DA17A1A22FF0000100000004 /* DayTrailWidget.swift */,
+				DA17A1A22FF0000100000003 /* NextTask.swift */,
+				DA17A1A22FF0000100000005 /* Info.plist */,
+			);
+			path = DayTrailWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -90,10 +147,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				DA17A1A22FF0000100000021 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DA17A1A22FF0000100000024 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -102,6 +161,22 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		DA17A1A22FF0000100000030 /* DayTrailWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA17A1A22FF0000100000031 /* Build configuration list for PBXNativeTarget "DayTrailWidget" */;
+			buildPhases = (
+				DA17A1A22FF0000100000025 /* Sources */,
+				DA17A1A22FF0000100000022 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DayTrailWidget;
+			productName = DayTrailWidget;
+			productReference = DA17A1A22FF0000100000006 /* DayTrailWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -115,6 +190,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					DA17A1A22FF0000100000030 = {
+						CreatedOnToolsVersion = 26.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -136,6 +215,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				DA17A1A22FF0000100000030 /* DayTrailWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -164,10 +244,30 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				DA17A1A12FF0000100000002 /* DayTrailAlarmPlugin.swift in Sources */,
+				DA17A1A22FF0000100000013 /* DayTrailWidgetPlugin.swift in Sources */,
+				DA17A1A22FF0000100000011 /* WidgetStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA17A1A22FF0000100000025 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA17A1A22FF0000100000015 /* DayTrailWidget.swift in Sources */,
+				DA17A1A22FF0000100000014 /* NextTask.swift in Sources */,
+				DA17A1A22FF0000100000012 /* WidgetStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DA17A1A22FF0000100000024 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DA17A1A22FF0000100000030 /* DayTrailWidget */;
+			targetProxy = DA17A1A22FF0000100000020 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -342,6 +442,50 @@
 			};
 			name = Release;
 		};
+		DA17A1A22FF0000100000032 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = DayTrailWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.daytrail.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		DA17A1A22FF0000100000033 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = DayTrailWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.daytrail.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -359,6 +503,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DA17A1A22FF0000100000031 /* Build configuration list for PBXNativeTarget "DayTrailWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA17A1A22FF0000100000032 /* Debug */,
+				DA17A1A22FF0000100000033 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

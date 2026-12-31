@@ -20,13 +20,15 @@ import { ProfilePage } from './features/profile/ProfilePage'
 import type { Profile } from './features/profile/types'
 import { SearchDialog } from './features/search/SearchDialog'
 import { confirmAction } from './confirm'
+import { forgetImages } from './features/media/images'
+import { forgetKept, keptAnswer } from './kept'
 import { AppLock } from './native/AppLock'
 import { takePhoto } from './native/camera'
 import { lastUser, rememberUser } from './native/lastUser'
 import { isNativeApp } from './native/platform'
 import { onReminderOpened, setReminder } from './native/reminder'
 import { clearSessionToken } from './native/session'
-import { clearTaskReminders } from './native/taskReminders'
+import { answerTaskReminder, clearTaskReminders } from './native/taskReminders'
 import { useTaskReminders } from './native/useTaskReminders'
 import { Logo } from './Logo'
 import { TabIcon } from './TabIcon'
@@ -212,7 +214,7 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   loggingOut: boolean
 }) {
   const [section, setSection] = useState<Section>(() => initialSection())
-  const [profile, setProfile] = useState<Profile>()
+  const [profile, setProfile] = useState<Profile | undefined>(() => keptAnswer<{ profile: Profile }>('/api/profile')?.profile)
   const [calendarJournalTarget, setCalendarJournalTarget] = useState<{ date: string; key: number }>()
   const [newPhoto, setNewPhoto] = useState<{ clip?: File; file: File; fromCamera: boolean; key: number }>()
   const [cameraOpen, setCameraOpen] = useState(false)
@@ -274,12 +276,17 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     return () => void listener.then((handle) => handle.remove())
   }, [])
 
-  // Tapping the daily reminder opens Today, where the journal is.
+  // Tapping a reminder opens Today, where the tasks and the journal are; its buttons also do something.
   const openTodayRef = useRef<() => void>(() => undefined)
   useEffect(() => {
     openTodayRef.current = () => selectSection('Hôm nay')
   })
-  useEffect(() => onReminderOpened(() => openTodayRef.current()), [])
+  useEffect(() => onReminderOpened((actionId, extra) => {
+    openTodayRef.current()
+    answerTaskReminder(actionId, extra).then((text) => {
+      if (text) setToast({ text })
+    }).catch(() => setToast({ text: 'Chưa làm được việc vừa chọn trên lời nhắc. Hãy thử lại trong app.' }))
+  }), [])
 
   useEffect(() => {
     if (isNativeApp) window.scrollTo(0, 0)
@@ -397,6 +404,8 @@ export function App() {
     if (session.status !== 'guest') return
     rememberUser(undefined)
     forgetRecentJournals()
+    forgetKept()
+    forgetImages()
     // However the session ended, the previous account's tasks must stop ringing on this phone.
     void clearTaskReminders().catch(() => undefined)
   }, [session])

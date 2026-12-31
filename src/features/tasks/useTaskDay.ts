@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
+import { useAutoRetry } from '../../useAutoRetry'
 import { taskApi } from './api'
+import { onTasksChangedOutside } from './changes'
 import type { Task, TaskSummary } from './types'
 
 const emptySummary = (date: string): TaskSummary => ({ date, total: 0, completed: 0, incomplete: 0, completionPercentage: 0 })
@@ -16,23 +18,34 @@ export function taskErrorMessage(error: unknown) {
 }
 
 export function useTaskDay(date: string, onUnauthorized: () => void) {
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [summary, setSummary] = useState<TaskSummary>(() => emptySummary(date))
-  const [loadedDate, setLoadedDate] = useState<string>()
+  // Opens with what the server gave last time, while the current tasks are on their way.
+  const [shownDate, setShownDate] = useState(date)
+  const [kept] = useState(() => taskApi.keptDay(date))
+  const [tasks, setTasks] = useState<Task[]>(kept?.tasks ?? [])
+  const [summary, setSummary] = useState<TaskSummary>(kept?.summary ?? emptySummary(date))
+  const [loadedDate, setLoadedDate] = useState(kept ? date : undefined)
   const [loadingDate, setLoadingDate] = useState<string>()
   const [refreshingDate, setRefreshingDate] = useState<string>()
   const [error, setError] = useState<string>()
+  if (shownDate !== date) {
+    const next = taskApi.keptDay(date)
+    setShownDate(date)
+    setTasks(next?.tasks ?? [])
+    setSummary(next?.summary ?? emptySummary(date))
+    setLoadedDate(next ? date : undefined)
+    setError(undefined)
+  }
   const requestId = useRef(0)
   const controller = useRef<AbortController | undefined>(undefined)
 
-  const load = useCallback(async (showLoading = false) => {
+  const load = useCallback(async (showLoading = false, keepError = false) => {
     controller.current?.abort()
     const nextController = new AbortController()
     controller.current = nextController
     const currentRequest = ++requestId.current
     if (showLoading) setLoadingDate(date)
     else setRefreshingDate(date)
-    setError(undefined)
+    if (!keepError) setError(undefined)
     try {
       const [nextTasks, nextSummary] = await Promise.all([
         taskApi.listAllForDate(date, nextController.signal),
@@ -42,6 +55,7 @@ export function useTaskDay(date: string, onUnauthorized: () => void) {
       setTasks(nextTasks)
       setSummary(nextSummary)
       setLoadedDate(date)
+      setError(undefined)
     } catch (loadError: unknown) {
       if (nextController.signal.aborted || currentRequest !== requestId.current) return
       if (loadError instanceof ApiError && loadError.status === 401) {
@@ -77,8 +91,9 @@ export function useTaskDay(date: string, onUnauthorized: () => void) {
         onUnauthorized()
         return
       }
-      setTasks([])
-      setSummary(emptySummary(date))
+      const last = taskApi.keptDay(date)
+      setTasks(last?.tasks ?? [])
+      setSummary(last?.summary ?? emptySummary(date))
       setLoadedDate(date)
       setError(taskErrorMessage(loadError))
     })
@@ -87,6 +102,9 @@ export function useTaskDay(date: string, onUnauthorized: () => void) {
       controller.current?.abort()
     }
   }, [date, onUnauthorized])
+
+  useEffect(() => onTasksChangedOutside(() => void load(false)), [load])
+  useAutoRetry(error !== undefined, () => void load(false, true))
 
   const acceptTask = useCallback((task: Task) => {
     setTasks((current) => {

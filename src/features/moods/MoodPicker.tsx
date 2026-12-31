@@ -6,7 +6,7 @@ import { moods, type Mood } from './moods'
 
 /** Choosing the current mood again clears it. */
 export function MoodPicker({ date, onUnauthorized }: { date: string; onUnauthorized: () => void }) {
-  const [mood, setMood] = useState<Mood | null>(null)
+  const [mood, setMood] = useState<Mood | null>(() => moodApi.keptRange(date, date)?.[0]?.mood ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
