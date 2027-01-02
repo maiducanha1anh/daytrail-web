@@ -35,6 +35,12 @@ export async function requestAlertPermission(sound: AlertSound) {
   return true
 }
 
+/** Asks for what an alarm needs. Says whether it can be a real one, which also rings in silent mode. */
+export async function prepareAlarm(): Promise<'alarm' | 'blocked' | 'notification'> {
+  if ((await LocalNotifications.requestPermissions()).display !== 'granted') return 'blocked'
+  return await requestAlarmPermission() ? 'alarm' : 'notification'
+}
+
 /** Rings once in a few seconds, exactly like a real reminder. Says whether it will be a real alarm. */
 export async function testAlert(sound: AlertSound): Promise<'alarm' | 'blocked' | 'notification'> {
   if (!await requestAlertPermission(sound)) return 'blocked'

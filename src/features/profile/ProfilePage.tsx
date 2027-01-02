@@ -4,6 +4,7 @@ import type { GuardRegistrar } from '../../navigation'
 import { AccountPanel } from '../account/AccountPanel'
 import { DataExportPanel } from '../account/DataExportPanel'
 import { PrivateImage } from '../media/PrivateImage'
+import { photoToSend } from '../media/shrink'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { isNativeApp } from '../../native/platform'
 import { profileApi } from './api'
@@ -125,7 +126,9 @@ export function ProfilePage({ user, loggingOut, logoutError, onCredentialsChange
     setUploading((value) => value + 1)
     setError(undefined)
     try {
-      const result = await profileApi.upload(file, role, '', crypto.randomUUID(), controller.signal)
+      const photo = await photoToSend(file)
+      if (controller.signal.aborted) return
+      const result = await profileApi.upload(photo.file, role, '', crypto.randomUUID(), controller.signal)
       if (controller.signal.aborted) return
       temporaryIdsRef.current.add(result.image.id)
       setDraft((current) => current ? role === 'avatar' ? { ...current, avatar: result.image } : { ...current, decorations: [...current.decorations, result.image] } : current)

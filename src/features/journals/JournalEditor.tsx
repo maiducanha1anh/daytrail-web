@@ -4,6 +4,7 @@ import { confirmAction } from '../../confirm'
 import { isNativeApp } from '../../native/platform'
 import type { GuardRegistrar } from '../../navigation'
 import { MoodPicker } from '../moods/MoodPicker'
+import { JournalStickers } from '../stickers/JournalStickers'
 import { MediaManager, type MediaManagerHandle } from '../media/MediaManager'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate } from '../tasks/date'
@@ -441,6 +442,7 @@ export function JournalEditor({ date, onUnauthorized, registerNavigationGuard }:
       <span className={`journal-status${dirty || offline ? ' is-dirty' : ''}`} aria-live="polite">{statusText}</span>
     </div>
     <MoodPicker date={date} onUnauthorized={onUnauthorized} />
+    <JournalStickers key={`stickers-${date}`} date={date} onUnauthorized={onUnauthorized} />
     {loading && (preview ? <p className="journal-preview">{preview}</p> : <div className="loading-panel compact" role="status">Đang tải nhật ký…</div>)}
     {!loading && journal === undefined && <div className="error-panel" role="alert">
       <p>{error}</p><button className="secondary-button" type="button" onClick={() => void loadJournal()}>Thử lại</button>

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { ApiError } from '../../api'
+import { burst, celebrate, haptic } from '../../effects'
+import { BellIcon } from './AlarmSwitch'
 import { taskApi } from './api'
 import type { GuardRegistrar } from '../../navigation'
 import { TaskDialogs } from './TaskDialogs'
@@ -31,13 +33,25 @@ export function TaskCollection({ acceptTask, allowCreate, date, error, loading, 
   const [filter, setFilter] = useState<'all' | 'incomplete' | 'completed'>('all')
   const [togglingId, setTogglingId] = useState<string>()
 
-  async function handleToggle(task: Task) {
+  /** Ticking a task feels good; finishing the last one of the day feels better. */
+  function reward(task: Task) {
+    const rest = tasks.filter((item) => item.id !== task.id)
+    if (rest.length > 0 && rest.every((item) => item.completed)) {
+      celebrate()
+      setActionNotice('Xong hết việc của ngày rồi, giỏi quá!')
+    } else haptic('done')
+  }
+
+  async function handleToggle(task: Task, button: HTMLElement) {
     if (togglingId) return
     setTogglingId(task.id)
     setActionError(undefined)
     setActionNotice(undefined)
     try {
-      acceptTask((await taskApi.setCompletion(task.id, !task.completed)).task)
+      if (!task.completed) burst(button)
+      const { task: saved } = await taskApi.setCompletion(task.id, !task.completed)
+      acceptTask(saved)
+      if (saved.completed) reward(saved)
     } catch (toggleError: unknown) {
       if (toggleError instanceof ApiError && toggleError.status === 401) onUnauthorized()
       else setActionError(taskErrorMessage(toggleError))
@@ -47,6 +61,7 @@ export function TaskCollection({ acceptTask, allowCreate, date, error, loading, 
   }
 
   function acceptAndSelect(task: Task) {
+    if (task.completed && tasks.some((item) => item.id === task.id && !item.completed)) reward(task)
     acceptTask(task)
     setSelectedTask((current) => current?.id === task.id ? task : current)
   }
@@ -90,10 +105,10 @@ export function TaskCollection({ acceptTask, allowCreate, date, error, loading, 
     </div> : <ul className="task-list">
       {visibleTasks.map((task) => ({ task, completed: task.completed !== (togglingId === task.id) })).map(({ completed, task }) => <li key={task.id} className={completed ? 'is-completed' : ''}>
         <button className="task-main" type="button" onClick={() => setSelectedTask(task)}>
-          <span className="task-time">{task.startTime}<small>{task.endTime}</small></span>
+          <span className="task-time">{task.startTime}<small>{task.endTime}</small>{task.alarm && !completed && <span className="task-alarm" title="Có báo thức"><BellIcon /><span className="sr-only">Có báo thức</span></span>}</span>
           <span className="task-copy"><strong>{task.name}</strong>{(task.priority === 'high' || task.group || task.recurrence) && <span>{task.priority === 'high' && <em className="priority-badge">Quan trọng</em>}{task.group}{task.recurrence && <em className="repeat-badge">↻ {repeatLabel[task.recurrence.frequency]}</em>}</span>}</span>
         </button>
-        <button className="task-toggle" type="button" role="checkbox" aria-checked={completed} aria-label={`Hoàn thành ${task.name}`} disabled={togglingId === task.id} onClick={() => void handleToggle(task)}><span aria-hidden="true">✓</span></button>
+        <button className="task-toggle" type="button" role="checkbox" aria-checked={completed} aria-label={`Hoàn thành ${task.name}`} disabled={togglingId === task.id} onClick={(event) => void handleToggle(task, event.currentTarget)}><span aria-hidden="true">✓</span></button>
       </li>)}
     </ul>}
 

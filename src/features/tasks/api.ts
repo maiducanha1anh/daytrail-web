@@ -76,7 +76,7 @@ export const taskApi = {
   stopSeries(seriesId: string, fromDate: string, signal?: AbortSignal) {
     return change<StopTaskSeriesResponse>(`/api/tasks/series/${seriesId}/stop`, jsonInit('POST', { fromDate }, signal))
   },
-  update(id: string, input: Omit<TaskPlanInput, 'repeat'> | { note: string | null }, signal?: AbortSignal) {
+  update(id: string, input: Omit<TaskPlanInput, 'repeat'> | { alarm: boolean } | { note: string | null }, signal?: AbortSignal) {
     return change<{ task: Task }>(`/api/tasks/${id}`, jsonInit('PATCH', input, signal))
   },
   move(id: string, date: string, signal?: AbortSignal) {

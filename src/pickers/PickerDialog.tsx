@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { dialogMotion } from '../motion'
 
 /** A small DayTrail popup that opens above a form or dialog to choose one value. */
 export function PickerDialog({ children, label, onClose }: {
@@ -12,6 +13,8 @@ export function PickerDialog({ children, label, onClose }: {
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  useLayoutEffect(() => dialogMotion(panelRef.current), [])
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -29,7 +32,7 @@ export function PickerDialog({ children, label, onClose }: {
       } else if (event.key === 'Tab') {
         event.preventDefault()
         event.stopImmediatePropagation()
-        const items = [...panel?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []]
+        const items = [...panel?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]') ?? []]
         const index = items.indexOf(document.activeElement as HTMLElement)
         items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
       }

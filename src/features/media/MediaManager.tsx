@@ -7,6 +7,7 @@ import { DialogFrame } from '../tasks/DialogFrame'
 import { mediaApi } from './api'
 import { fileLabel, validationMessage } from './files'
 import { PrivateImage } from './PrivateImage'
+import { photoToSend } from './shrink'
 import type { MediaAsset, MediaOwner, PendingUpload } from './types'
 
 const MAX_IMAGES = 12
@@ -185,7 +186,9 @@ export const MediaManager = forwardRef<MediaManagerHandle, MediaManagerProps>(fu
     const controller = new AbortController()
     uploadControllersRef.current.set(clientUploadId, controller)
     try {
-      const result = await mediaApi.upload(ownerRef.current, item.file, item.clientUploadId, item.caption, controller.signal)
+      const { file } = await photoToSend(item.file)
+      if (controller.signal.aborted) return
+      const result = await mediaApi.upload(ownerRef.current, file, item.clientUploadId, item.caption, controller.signal)
       if (controller.signal.aborted) return
       applyJournalVersion(result.journalVersion)
       setImages((current) => current.some((image) => image.id === result.image.id) ? current.map((image) => image.id === result.image.id ? result.image : image) : [...current, result.image])

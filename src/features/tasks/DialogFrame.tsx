@@ -1,9 +1,13 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+import { dialogMotion } from '../../motion'
+import { SheetHandle } from './SheetHandle'
 
-export function DialogFrame({ children, labelledBy, onClose, wide = false }: {
+export function DialogFrame({ children, className = '', labelledBy, onClose, pullToClose = true, wide = false }: {
   children: ReactNode
+  className?: string
   labelledBy: string
   onClose: () => void
+  pullToClose?: boolean
   wide?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -13,6 +17,8 @@ export function DialogFrame({ children, labelledBy, onClose, wide = false }: {
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
+
+  useLayoutEffect(() => dialogMotion(panelRef.current), [])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -48,7 +54,8 @@ export function DialogFrame({ children, labelledBy, onClose, wide = false }: {
   }
 
   return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <div ref={panelRef} className={`dialog-panel${wide ? ' dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} onKeyDown={trapFocus}>
+    <div ref={panelRef} className={`dialog-panel${wide ? ' dialog-wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} onKeyDown={trapFocus}>
+      {pullToClose && <SheetHandle onClose={onClose} panelRef={panelRef} />}
       <button ref={closeRef} className="dialog-close" type="button" onClick={onClose} aria-label="Đóng">×</button>
       {children}
     </div>

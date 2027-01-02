@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api'
 import { useAutoRetry } from '../../useAutoRetry'
 import { confirmAction } from '../../confirm'
+import { haptic } from '../../effects'
+import { morph } from '../../motion'
 import type { GuardRegistrar } from '../../navigation'
 import { ClipBadge, MediaView } from '../media/MediaView'
 import { PrivateImage } from '../media/PrivateImage'
@@ -11,6 +13,9 @@ import { addDays, endOfWeek, formatLocalDate, moveToMonth, moveToYear, parseLoca
 import { journeyApi, keptJourney } from './api'
 import { AlbumCover, MemoryDayCard } from './JourneyCards'
 import { AlbumSettingsDialog, PhaseDialog } from './JourneyDialogs'
+import { MonthStory } from './MonthStory'
+import { MonthTrail } from './MonthTrail'
+import { YearDoors } from './YearDoors'
 import type { JourneyDayResponse, JourneyDaysResponse, JourneyMonthResponse, JourneyPhase, JourneyView, JourneyYearResponse } from './types'
 
 const labels: Record<JourneyView, string> = { year: 'Năm', month: 'Tháng', week: 'Tuần', day: 'Ngày' }
@@ -96,6 +101,7 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
   const [activePhase, setActivePhase] = useState<JourneyPhase>()
   const [phaseDays, setPhaseDays] = useState<JourneyDaysResponse>()
   const [mutating, setMutating] = useState(false)
+  const [story, setStory] = useState<{ month: string; title?: string }>()
   const requestRef = useRef(0)
   const controllerRef = useRef<AbortController | undefined>(undefined)
   const { from, to } = useMemo(() => rangeFor(view, anchor), [anchor, view])
@@ -193,6 +199,17 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
     }
   }
 
+  // The door grows into the whole screen; behind it the page has already turned to that month.
+  function enterMonth(number: number, door: HTMLElement) {
+    const month = `${anchor.slice(0, 4)}-${String(number).padStart(2, '0')}`
+    const album = yearData?.months.find((item) => item.month === number)
+    haptic()
+    morph(door.querySelector<HTMLElement>('.door-frame'), () => {
+      navigate({ anchor: `${month}-01`, view: 'month' })
+      if (album && album.dayCount > 0) setStory({ month, title: album.customTitle })
+    }, () => document.querySelector<HTMLElement>('.story-world'))
+  }
+
   async function toggleHighlight() {
     const entry = dayData?.entry
     if (!entry || mutating) return
@@ -278,9 +295,9 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
         {phaseDays && phaseDays.pagination.page < phaseDays.pagination.pages && <button className="secondary-button journey-more" type="button" disabled={loadingMore} onClick={() => void loadMorePhase()}>{loadingMore ? 'Đang tải…' : 'Xem thêm ngày'}</button>}
       </div> : phases.length === 0 ? <div className="empty-state"><span className="empty-icon" aria-hidden="true">✦</span><h3>Chưa có giai đoạn</h3><p>Gom nhật ký và ảnh trong một khoảng thời gian, như một chuyến đi hay một học kỳ.</p></div> : <div className="phase-card-grid">{phases.map((phase) => <article className="phase-card" key={phase.id}>{phase.coverImage && <button type="button" className="phase-card-cover" onClick={() => setActiveImage(phase.coverImage ?? undefined)}><PrivateImage path={phase.coverImage.thumbnailUrl} alt={phase.coverImage.caption || `Ảnh bìa ${phase.name}`} onUnauthorized={onUnauthorized} /></button>}<button className="phase-card-main" type="button" onClick={() => void openPhase(phase)}><h3>{phase.name}</h3><span>{formatLocalDate(phase.startDate, { day: '2-digit', month: '2-digit', year: 'numeric' })} – {formatLocalDate(phase.endDate, { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>{phase.introduction && <p className="phase-introduction">{phase.introduction}</p>}</button><div className="inline-actions"><button type="button" onClick={() => setPhaseDialog(phase)}>Sửa</button><button className="danger-link" type="button" onClick={() => void deletePhase(phase)}>Xóa</button></div></article>)}</div>}
     </section> : loading ? <div className="content-card loading-block"><span className="spinner" aria-hidden="true" />Đang mở Hành trình…</div> : <>
-      {view === 'year' && yearData && <div className="memory-year-grid">{yearData.months.map((album) => <button className={`memory-month-card${album.dayCount === 0 ? ' is-empty' : ''}`} type="button" key={album.month} onClick={() => navigate({ anchor: `${yearData.year}-${String(album.month).padStart(2, '0')}-01`, view: 'month' })}><AlbumCover album={album} onUnauthorized={onUnauthorized} /><span className="memory-month-copy"><strong>{album.title}</strong>{album.excerpt ? <span>{album.excerpt.text}</span> : <span>{album.dayCount === 0 ? 'Chưa có ký ức' : `${album.dayCount} ngày đã lưu`}</span>}</span></button>)}</div>}
+      {view === 'year' && yearData && <YearDoors key={yearData.year} data={yearData} onEnter={enterMonth} onUnauthorized={onUnauthorized} />}
 
-      {view === 'month' && monthData && <div className="memory-month-view"><section className="memory-album-hero content-card"><div className="memory-hero-cover"><AlbumCover album={monthData.album} onUnauthorized={onUnauthorized} /></div><div className="memory-hero-copy">{monthData.album.customTitle && <p className="eyebrow">{periodLabel('month', anchor, from, to)}</p>}<h2>{monthData.album.title}</h2>{monthData.album.excerpt && <button className="memory-excerpt" type="button" onClick={() => navigate({ anchor: monthData.album.excerpt?.date ?? anchor, view: 'day' })}><q>{monthData.album.excerpt.text}</q><span>{formatLocalDate(monthData.album.excerpt.date)}</span></button>}<button className="album-edit-button" type="button" onClick={() => setAlbumSettings(true)}><PencilIcon />Chỉnh album</button></div></section>
+      {view === 'month' && monthData && <div className="memory-month-view"><MonthTrail key={anchor.slice(0, 7)} month={anchor.slice(0, 7)} onOpenDay={(date) => navigate({ anchor: date, view: 'day' })} onUnauthorized={onUnauthorized} /><section className="memory-album-hero content-card"><div className="memory-hero-cover"><AlbumCover album={monthData.album} onUnauthorized={onUnauthorized} /></div><div className="memory-hero-copy">{monthData.album.customTitle && <p className="eyebrow">{periodLabel('month', anchor, from, to)}</p>}<h2>{monthData.album.title}</h2>{monthData.album.excerpt && <button className="memory-excerpt" type="button" onClick={() => navigate({ anchor: monthData.album.excerpt?.date ?? anchor, view: 'day' })}><q>{monthData.album.excerpt.text}</q><span>{formatLocalDate(monthData.album.excerpt.date)}</span></button>}{monthData.album.dayCount > 0 && <button className="primary-button enter-month" type="button" onClick={() => setStory({ month: anchor.slice(0, 7), title: monthData.album.customTitle })}>Bước vào tháng {monthData.album.month}</button>}<button className="album-edit-button" type="button" onClick={() => setAlbumSettings(true)}><PencilIcon />Chỉnh album</button></div></section>
         {monthData.previewDays.length === 0 ? <div className="content-card empty-state"><span className="empty-icon" aria-hidden="true">✦</span><h2>Tháng này chưa có ký ức</h2><p>Nhật ký và ảnh khoảnh khắc của bạn sẽ tự xuất hiện tại đây.</p></div> : <><div className="section-heading"><div><h2>Những ngày đáng nhớ</h2><p>Một vài ngày trong tháng này.</p></div></div><div className="memory-day-grid">{monthData.previewDays.map((day) => <MemoryDayCard key={day.date} day={day} onOpen={() => navigate({ anchor: day.date, view: 'day' })} onOpenImage={setActiveImage} onUnauthorized={onUnauthorized} />)}</div>
           <button className="secondary-button journey-more" type="button" onClick={() => void loadAllMonthDays(1)}>Xem tất cả ngày</button></>}
         {showAllMonthDays && daysData && <section className="memory-all-days content-card"><div className="section-heading"><div><h2>Tất cả ngày trong tháng</h2><p>{daysData.pagination.total} ngày có nhật ký hoặc ảnh.</p></div><button className="text-button" type="button" onClick={() => setShowAllMonthDays(false)}>Thu gọn</button></div><div className="memory-day-grid">{daysData.days.map((day) => <MemoryDayCard key={day.date} day={day} onOpen={() => navigate({ anchor: day.date, view: 'day' })} onOpenImage={setActiveImage} onUnauthorized={onUnauthorized} />)}</div>{daysData.pagination.page < daysData.pagination.pages && <button className="secondary-button journey-more" type="button" disabled={loadingMore} onClick={() => void loadAllMonthDays(daysData.pagination.page + 1)}>{loadingMore ? 'Đang tải…' : 'Xem thêm ngày'}</button>}</section>}
@@ -291,6 +308,7 @@ export function JourneyPage({ onEditJournal, onUnauthorized, registerNavigationG
       {view === 'day' && dayData && <article className={`memory-day-detail content-card${dayData.entry?.highlight ? ' is-highlight' : ''}`}><div className="section-heading"><div><p className="eyebrow">Ký ức ngày</p><h2>{formatLocalDate(anchor)}</h2></div>{dayData.entry?.journalId && <button className="highlight-button" type="button" disabled={mutating} aria-pressed={Boolean(dayData.entry.highlight)} onClick={() => void toggleHighlight()}>{dayData.entry.highlight ? '★ Nổi bật' : '☆ Đánh dấu'}</button>}</div>{dayData.entry ? <>{dayData.entry.content && <div className="memory-journal-content">{dayData.entry.content}</div>}{dayData.entry.images.length > 0 && <div className="memory-day-images">{dayData.entry.images.map((image) => <figure key={image.id}><button type="button" onClick={() => setActiveImage(image)}><PrivateImage path={image.thumbnailUrl} alt={image.caption || `Ảnh ngày ${anchor}`} onUnauthorized={onUnauthorized} /><ClipBadge image={image} /></button>{image.caption && <figcaption>{image.caption}</figcaption>}</figure>)}</div>}<button className="primary-button compact" type="button" onClick={() => onEditJournal(anchor)}>{dayData.entry.journalId ? 'Sửa trong nhật ký' : 'Viết nhật ký ngày này'}</button></> : <div className="empty-state"><span className="empty-icon" aria-hidden="true">✦</span><h3>Ngày này chưa có ký ức</h3><p>Bạn có thể viết nhật ký hoặc thêm ảnh cho ngày này trong Lịch.</p><button className="primary-button compact" type="button" onClick={() => onEditJournal(anchor)}>Mở nhật ký</button></div>}</article>}
     </>}
 
+    {story && <MonthStory month={story.month} title={story.title} onClose={() => setStory(undefined)} onUnauthorized={onUnauthorized} />}
     {albumSettings && monthData && <AlbumSettingsDialog album={monthData.album} from={from} to={to} onClose={() => setAlbumSettings(false)} onSaved={(saved) => { setMonthData(saved); setNotice('Đã cập nhật album tháng.') }} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
     {phaseDialog && <PhaseDialog phase={phaseDialog === 'new' ? undefined : phaseDialog} onClose={() => setPhaseDialog(undefined)} onSaved={(saved) => { setPhases((current) => [saved, ...current.filter((item) => item.id !== saved.id)]); setPhasesLoaded(true); setNotice('Đã lưu giai đoạn.') }} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} />}
     {activeImage && <DialogFrame labelledBy="memory-image-title" onClose={() => setActiveImage(undefined)}><h2 id="memory-image-title">{activeImage.caption || (activeImage.videoUrl ? 'Video trong ngày' : 'Ảnh trong ngày')}</h2><MediaView className="journey-image-full" image={activeImage} alt={activeImage.caption || 'Ảnh trong ngày'} onUnauthorized={onUnauthorized} /></DialogFrame>}

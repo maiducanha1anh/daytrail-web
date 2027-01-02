@@ -1,5 +1,5 @@
 import { App as NativeApp } from '@capacitor/app'
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AuthPanel, type AuthMode } from './AuthPanel'
 import loginHero from './assets/auth/login-hero.webp'
 import loginHeroMobile from './assets/auth/login-hero-mobile.webp'
@@ -10,18 +10,15 @@ import { AccountLinkPanel, type AccountLink } from './features/account/AccountLi
 import { ForgotPasswordPanel } from './features/account/ForgotPasswordPanel'
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { forgetRecentJournals, JournalOwnerContext, sendWaiting, waitingDates } from './features/journals/offline'
-import { JourneyPage } from './features/journey/JourneyPage'
-import { CameraScreen } from './features/moments/CameraScreen'
-import { MomentComposer } from './features/moments/MomentComposer'
-import { MomentsPage } from './features/moments/MomentsPage'
+import { sendMoments, startOutbox, unsentMoments } from './features/moments/outbox'
 import { PrivateImage } from './features/media/PrivateImage'
 import { profileApi } from './features/profile/api'
-import { ProfilePage } from './features/profile/ProfilePage'
 import type { Profile } from './features/profile/types'
-import { SearchDialog } from './features/search/SearchDialog'
 import { confirmAction } from './confirm'
 import { forgetImages } from './features/media/images'
 import { forgetKept, keptAnswer } from './kept'
+import { readAhead } from './later'
+import { useSlideIn } from './motion'
 import { AppLock } from './native/AppLock'
 import { takePhoto } from './native/camera'
 import { lastUser, rememberUser } from './native/lastUser'
@@ -34,6 +31,7 @@ import { Logo } from './Logo'
 import { TabIcon } from './TabIcon'
 import type { GuardRegistrar, NavigationGuard } from './navigation'
 import { TodayPage } from './features/today/TodayPage'
+import { CameraScreen, JourneyPage, MomentComposer, MomentsPage, ProfilePage, SearchDialog } from './screens'
 import { useResume } from './useResume'
 
 type HealthState = 'checking' | 'ready' | 'degraded' | 'offline'
@@ -222,6 +220,11 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
   const [toast, setToast] = useState<{ open?: () => void; text: string }>()
   const [searching, setSearching] = useState(false)
   useTaskReminders()
+  useSlideIn(() => document.querySelector('.product-app > .site-header')?.nextElementSibling, section === 'Hồ sơ' ? sections.length : sections.indexOf(section))
+  useEffect(() => {
+    const timer = window.setTimeout(() => void readAhead(), 1_200)
+    return () => window.clearTimeout(timer)
+  }, [])
   const navigationGuardsRef = useRef(new Set<NavigationGuard>())
 
   const registerNavigationGuard: GuardRegistrar = useCallback((guard) => {
@@ -314,11 +317,35 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     }
   }
 
-  function momentSaved() {
-    setNewPhoto(undefined)
+  function momentArrived() {
     setMomentRevision((value) => value + 1)
     setToast({ open: section === 'Khoảnh khắc' ? undefined : () => selectSection('Khoảnh khắc'), text: 'Đã lưu khoảnh khắc.' })
   }
+
+  function momentSaved(sent: boolean) {
+    setNewPhoto(undefined)
+    if (sent) momentArrived()
+  }
+
+  // Saved moments travel in the background, whatever screen is open.
+  const momentArrivedRef = useRef(momentArrived)
+  useEffect(() => { momentArrivedRef.current = momentArrived })
+  useEffect(() => startOutbox(user.id, {
+    onFailed: () => setToast({ text: 'Có ảnh chưa tải lên được. Chạm vào ảnh đó để xem lý do.' }),
+    onSaved: () => momentArrivedRef.current(),
+    onUnauthorized: onSessionExpired,
+  }), [onSessionExpired, user.id])
+  useEffect(() => {
+    window.addEventListener('online', sendMoments)
+    return () => window.removeEventListener('online', sendMoments)
+  }, [])
+  useResume(sendMoments)
+  useEffect(() => {
+    if (isNativeApp) return
+    const warn = (event: BeforeUnloadEvent) => { if (unsentMoments(user.id) > 0) event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [user.id])
 
   function openDayInCalendar(date: string) {
     requestNavigation(() => {
@@ -366,19 +393,23 @@ function AuthenticatedView({ user, onCredentialsChanged, onLogout, onSessionExpi
     {profile?.avatar ? <PrivateImage className="header-avatar" path={profile.avatar.thumbnailUrl} alt="Ảnh đại diện" onUnauthorized={onSessionExpired} showRetry={false} /> : <span className="header-avatar header-avatar-fallback" aria-hidden="true">{user.displayName.trim().charAt(0).toUpperCase()}</span>}
   </button>
 
-  const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item, index) => <Fragment key={item}>{isNativeApp && index === sections.length / 2 && <button className="capture-button" type="button" onClick={captureMoment} aria-label="Chụp khoảnh khắc"><TabIcon name="Chụp" /></button>}<button type="button" className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}><TabIcon name={item} />{item}</button></Fragment>)}</nav>
+  const navigation = <nav className="tabs" aria-label="Điều hướng chính">{sections.map((item, index) => <Fragment key={item}>{isNativeApp && index === sections.length / 2 && <button className="capture-button" type="button" onClick={captureMoment} aria-label="Chụp khoảnh khắc"><TabIcon name="Chụp" /></button>}<button type="button" data-section={item} className={section === item ? 'active' : ''} onClick={() => selectSection(item)} aria-current={section === item ? 'page' : undefined}><TabIcon name={item} />{item}</button></Fragment>)}</nav>
 
   return <main className="app product-app">
     <BrandHeader navigation={navigation} actions={<div className="header-buttons">{searchButton}{profileButton}</div>} />
     {section === 'Hôm nay' && <TodayPage onOpenCalendar={() => selectSection('Lịch')} onOpenDay={openDayInCalendar} onOpenMemory={openMemory} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
     {section === 'Lịch' && <CalendarPage momentRevision={momentRevision} key={calendarJournalTarget?.key ?? 'calendar'} initialJournalDate={calendarJournalTarget?.date} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} requestNavigation={requestNavigation} />}
+    <Suspense fallback={<div className="loading-block" aria-busy="true"><span className="spinner" aria-hidden="true" /><span>Đang mở…</span></div>}>
     {section === 'Khoảnh khắc' && <MomentsPage revision={momentRevision} onPhotoChosen={(file) => setNewPhoto({ file, fromCamera: false, key: Date.now() })} onUnauthorized={onSessionExpired} />}
     {section === 'Hành trình' && <JourneyPage onEditJournal={openDayInCalendar} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
     {section === 'Hồ sơ' && <ProfilePage user={user} loggingOut={loggingOut} logoutError={logoutError} onCredentialsChanged={onCredentialsChanged} onLogout={() => requestNavigation(onLogout)} onProfileSaved={handleProfileSaved} onUnauthorized={onSessionExpired} registerNavigationGuard={registerNavigationGuard} />}
+    </Suspense>
+    <Suspense fallback={null}>
     {searching && <SearchDialog onClose={() => setSearching(false)} onOpenDay={(date) => { setSearching(false); openDayInCalendar(date) }} onUnauthorized={onSessionExpired} />}
     {newPhoto && <MomentComposer key={newPhoto.key} clip={newPhoto.clip} file={newPhoto.file} onClose={() => setNewPhoto(undefined)} onRetake={newPhoto.fromCamera ? captureMoment : undefined} onSaved={momentSaved} onUnauthorized={onSessionExpired} />}
     {cameraOpen && <CameraScreen onCapture={(capture) => { setCameraOpen(false); setNewPhoto({ ...capture, fromCamera: true, key: Date.now() }) }} onClose={() => setCameraOpen(false)} onUsePhoneCamera={() => void openPhoneCamera()} />}
-    {toast && <div className="moment-toast" role="status"><span>{toast.text}</span>{toast.open && <button type="button" onClick={() => { setToast(undefined); toast.open?.() }}>Xem</button>}</div>}
+    </Suspense>
+    {toast && <div key={toast.text} className="moment-toast" role="status"><span>{toast.text}</span>{toast.open && <button type="button" onClick={() => { setToast(undefined); toast.open?.() }}>Xem</button>}</div>}
     <Footer />
   </main>
 }
@@ -486,6 +517,9 @@ export function App() {
       await sendWaiting(session.user.id)
       if (waitingDates(session.user.id).length > 0 && !await confirmAction('Còn nhật ký chưa gửi được lên máy chủ. Nội dung vẫn được giữ trên máy này cho đến khi bạn đăng nhập lại.', 'Vẫn đăng xuất')) return
     }
+    if (unsentMoments(session.user.id) > 0 && !await confirmAction(isNativeApp
+      ? 'Còn ảnh chưa tải lên xong. Ảnh vẫn được giữ trên máy này và sẽ tải tiếp khi bạn đăng nhập lại.'
+      : 'Còn ảnh chưa tải lên xong. Ảnh sẽ mất nếu bạn đóng trang này trước khi đăng nhập lại.', 'Vẫn đăng xuất')) return
     setLoggingOut(true)
     setLogoutError(undefined)
     controllerRef.current?.abort()

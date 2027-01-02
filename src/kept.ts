@@ -4,7 +4,7 @@ import { lastUser } from './native/lastUser'
 // What the server answered last, so a screen opens with it at once and refreshes behind it.
 // In a browser this lives only as long as the page: the computer may be shared.
 // The phone app also keeps it in IndexedDB, for the time the server needs to wake up.
-const KEEP_PATHS = /^\/api\/(tasks(\?|\/summar)|moments|moods\?|journals\/[\d-]+$|journey\/(year|month|days|memories)|profile$)/
+const KEEP_PATHS = /^\/api\/(tasks(\?|\/summar)|moments|moods\?|stickers\?|journals\/[\d-]+$|journey\/(year|month|days|memories)|profile$)/
 const DATABASE = 'daytrail-kept'
 const MAX_AGE_MS = 30 * 24 * 60 * 60_000
 const LIMITS = { answers: 150, images: 400 }

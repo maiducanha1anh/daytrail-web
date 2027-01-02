@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { GuardRegistrar } from '../../navigation'
+import { calm, useSlideIn } from '../../motion'
 import { JournalEditor } from '../journals/JournalEditor'
 import { PrivateImage } from '../media/PrivateImage'
 import { MonthMoods } from '../moods/MonthMoods'
@@ -8,6 +9,7 @@ import { moodLabel } from '../moods/moods'
 import { useMonthMoods } from '../moods/useMonthMoods'
 import { DayPhotos } from '../moments/DayPhotos'
 import { useDayCovers } from '../moments/useDayCovers'
+import { useWaiting } from '../moments/useWaiting'
 import { TaskCollection } from '../tasks/TaskCollection'
 import { TaskDialogs } from '../tasks/TaskDialogs'
 import { dateRange, formatLocalDate, monthCells, monthLabel } from '../tasks/date'
@@ -36,7 +38,7 @@ function SummaryCards({ summary }: { summary: TaskSummary }) {
     <div><span>Tổng số</span><strong>{summary.total}</strong></div>
     <div><span>Đã hoàn thành</span><strong>{summary.completed}</strong></div>
     <div><span>Chưa làm</span><strong>{summary.incomplete}</strong></div>
-    <div className="progress-summary"><span>Tiến độ</span><strong>{summary.completionPercentage}%</strong><div className="progress-track" aria-label={`${summary.completionPercentage}% hoàn thành`}><span style={{ width: `${summary.completionPercentage}%` }} /></div></div>
+    <div className="progress-summary"><span>Tiến độ</span><strong>{summary.completionPercentage}%</strong><div className="progress-track" aria-label={`${summary.completionPercentage}% hoàn thành`}><span style={{ transform: `translateX(${summary.completionPercentage - 100}%)` }} /></div></div>
   </div>
 }
 
@@ -96,8 +98,7 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
   const dayRef = useRef<HTMLElement>(null)
 
   function scrollTo(element: HTMLElement | null) {
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    element?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    element?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' })
   }
 
   function pickDay(date: string) {
@@ -110,20 +111,25 @@ export function MonthView({ acceptTask, error, loading, onOpenDay, onPhotosChang
     })
   }
 
+  useSlideIn(() => monthRef.current?.querySelector('.month-view-grid'), year * 12 + month)
   const photos = useDayCovers(`${year}-${String(month + 1).padStart(2, '0')}`, photoRevision, onUnauthorized)
+  const waiting = useWaiting()
   const moods = useMonthMoods(`${year}-${String(month + 1).padStart(2, '0')}`, onUnauthorized)
   return <div className="calendar-view-stack month-calendar-split">
     <section ref={monthRef} className="content-card calendar-main-view" aria-labelledby="month-view-title">
       <h2 className="sr-only" id="month-view-title">{monthLabel(year, month)}</h2>
-      <RangeFeedback error={error} loading={loading} onRetry={onRetry} />
+      {/* The days stand already, so the numbers arrive in their places without moving anything. */}
+      {loading && <p className="sr-only" role="status">Đang tải dữ liệu lịch…</p>}
+      <RangeFeedback error={error} loading={false} onRetry={onRetry} />
       <div className="month-view-weekdays" aria-hidden="true">{monthWeekDays.map((day) => <span key={day}>{day}</span>)}</div>
       <div className="month-view-grid">{cells.map((cell) => {
         const summary = byDate.get(cell.key)
-        const cover = cell.inMonth ? photos?.covers.get(cell.key) : undefined
+        // A photo still on its way is shown already, unless the day has one.
+        const cover = cell.inMonth ? photos?.covers.get(cell.key)?.thumbnailUrl ?? waiting.find((moment) => moment.date === cell.key)?.url : undefined
         const mood = cell.inMonth ? moods?.get(cell.key) : undefined
         const tasks = cell.inMonth && summary && summary.total > 0 ? summary : undefined
-        return <button key={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => pickDay(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}${mood ? `, tâm trạng: ${moodLabel(mood)}` : ''}`}>
-          {cover && <PrivateImage className="month-day-photo" path={cover.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />}
+        return <button key={cell.key} data-day={cell.key} type="button" className={`${cell.inMonth ? '' : 'outside'} ${cell.key === selectedDate ? 'selected' : ''} ${cell.key === today ? 'today' : ''} ${cover ? 'has-photo' : ''}`} onClick={() => pickDay(cell.key)} aria-pressed={cell.key === selectedDate} aria-label={`${formatLocalDate(cell.key)}${tasks ? `, xong ${tasks.completed}/${tasks.total} việc` : ''}${cover ? ', có ảnh' : ''}${mood ? `, tâm trạng: ${moodLabel(mood)}` : ''}`}>
+          {cover && <PrivateImage className="month-day-photo" path={cover} alt="" onUnauthorized={onUnauthorized} showRetry={false} />}
           <span className="month-day-number">{cell.day}</span>
           {mood && <MoodFace mood={mood} />}
           {tasks && <span className="month-day-meta">{cell.key > today ? <span>{tasks.total} việc</span> : <><span>{tasks.completed}/{tasks.total}</span><span>{tasks.completionPercentage}%</span></>}</span>}

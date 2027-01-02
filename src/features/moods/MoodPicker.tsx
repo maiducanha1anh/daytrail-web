@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api'
+import { haptic } from '../../effects'
 import { moodApi } from './api'
 import { MoodFace } from './MoodFace'
 import { moods, type Mood } from './moods'
@@ -23,6 +24,7 @@ export function MoodPicker({ date, onUnauthorized }: { date: string; onUnauthori
 
   async function choose(next: Mood | null) {
     const previous = mood
+    haptic()
     setMood(next)
     setSaving(true)
     setError('')

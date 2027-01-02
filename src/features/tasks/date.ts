@@ -18,13 +18,25 @@ export function parseLocalDate(value: string) {
   return toLocalDateKey(date) === value ? date : undefined
 }
 
-export function formatLocalDate(value: string, options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) {
+const WHOLE_DAY: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+const MONTH: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Making a formatter is slow and a month needs dozens of dates, so each kind is made once. */
+export function formatter(options: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify(options)
+  const made = formatters.get(key) ?? new Intl.DateTimeFormat('vi-VN', options)
+  formatters.set(key, made)
+  return made
+}
+
+export function formatLocalDate(value: string, options = WHOLE_DAY) {
   const date = parseLocalDate(value)
-  return date ? new Intl.DateTimeFormat('vi-VN', options).format(date) : value
+  return date ? formatter(options).format(date) : value
 }
 
 export function monthLabel(year: number, month: number) {
-  return new Intl.DateTimeFormat('vi-VN', { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))
+  return formatter(MONTH).format(new Date(year, month, 1))
 }
 
 export function addDays(value: string, amount: number) {

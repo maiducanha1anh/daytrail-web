@@ -8,6 +8,8 @@ export type TaskRecurrence = {
 }
 
 export type Task = {
+  /** Rings like an alarm when the task starts. Missing in answers of an older server. */
+  alarm?: boolean
   id: string
   date: string
   name: string
@@ -34,6 +36,7 @@ export type TaskSummary = {
 }
 
 export type TaskPlanInput = {
+  alarm?: boolean
   name: string
   startTime: string
   endTime: string
@@ -44,6 +47,7 @@ export type TaskPlanInput = {
 }
 
 export type TaskSeries = {
+  alarm?: boolean
   id: string
   startDate: string
   endDate: string

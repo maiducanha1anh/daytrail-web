@@ -69,6 +69,16 @@ export function reminderTimes(task: Task, minutes: number, atStart: boolean, now
   return start > now && (atStart || new Date(task.updatedAt) > early) ? [start] : []
 }
 
+type Reminder = { at: Date; isStart: boolean; rings: boolean; task: Task }
+
+/** Everything this phone should do about a task. Its own alarm rings at the start, even when other reminders are off. */
+function remindersOf(task: Task, minutes: number | null, atStart: boolean, sound: TaskSound, now: Date): Reminder[] {
+  const start = new Date(`${task.date}T${task.startTime}:00`)
+  const usual = minutes === null ? [] : reminderTimes(task, minutes, atStart, now).map((at) => ({ at, isStart: at.getTime() === start.getTime(), rings: sound === 'alarm' || (sound === 'priority' && task.priority === 'high'), task }))
+  if (!task.alarm || task.completed || start <= now) return usual
+  return [...usual.filter((item) => !item.isStart), { at: start, isStart: true, rings: true, task }]
+}
+
 const isSnoozed = (id: number) => id >= FIRST_SNOOZED_ID && id < FIRST_SNOOZED_ID + SNOOZED_IDS
 
 /** Postponed reminders stay for the given tasks, which are still to be done. */
@@ -81,7 +91,7 @@ async function cancelScheduled(unfinished = new Set<string>()) {
   await replaceAlarms('tasks', [])
 }
 
-type TaskExtra = { name: string; startTime: string; taskId: string }
+type TaskExtra = { alarm?: boolean; name: string; startTime: string; taskId: string }
 
 const body = (startTime: string, atStart: boolean) => atStart ? `Đến giờ rồi, bắt đầu lúc ${startTime}` : `Bắt đầu lúc ${startTime}`
 
@@ -101,16 +111,16 @@ export function syncTaskReminders() {
   if (!isNativeApp) return Promise.resolve()
   return enqueue(async (isCurrent) => {
     const minutes = taskReminderMinutes()
-    if (minutes === null) await cancelScheduled()
     const today = todayKey()
     const tasks = await taskApi.listAllForRange(today, addDays(today, DAYS_AHEAD))
     if (!isCurrent()) return
     await showOnWidget(tasks)
-    if (minutes === null || (await LocalNotifications.checkPermissions()).display !== 'granted') return
+    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
     const atStart = remindsAtStart()
+    const choice = taskReminderSound()
     const now = new Date()
     const upcoming = tasks
-      .flatMap((task) => reminderTimes(task, minutes, atStart, now).map((at) => ({ at, isStart: at.getTime() === new Date(`${task.date}T${task.startTime}:00`).getTime(), task })))
+      .flatMap((task) => remindersOf(task, minutes, atStart, choice, now))
       .sort((left, right) => left.at.getTime() - right.at.getTime())
       .slice(0, MAX_SCHEDULED)
     await cancelScheduled(new Set(tasks.filter((task) => !task.completed).map((task) => task.id)))
@@ -120,8 +130,7 @@ export function syncTaskReminders() {
       { foreground: true, id: 'done', title: 'Xong việc này' },
       { foreground: true, id: 'snooze', title: `Nhắc lại sau ${SNOOZE_MINUTES} phút` },
     ] }] })
-    const choice = taskReminderSound()
-    const ringing = upcoming.filter(({ task }) => choice === 'alarm' || (choice === 'priority' && task.priority === 'high'))
+    const ringing = upcoming.filter(({ rings }) => rings)
     const accepted = await replaceAlarms('tasks', ringing.map(({ at, task }) => ({ at: at.getTime(), title: `${task.startTime} ${task.name}` })))
     const alarms = new Set(ringing.slice(0, accepted))
     const rest = upcoming.filter((item) => !alarms.has(item))
@@ -137,7 +146,7 @@ export function syncTaskReminders() {
         ...fields,
         actionTypeId: ACTIONS,
         body: body(task.startTime, isStart),
-        extra: { name: task.name, startTime: task.startTime, taskId: task.id } satisfies TaskExtra,
+        extra: { alarm: task.alarm, name: task.name, startTime: task.startTime, taskId: task.id } satisfies TaskExtra,
         id: FIRST_ID + index,
         schedule: { allowWhileIdle: true, at },
         title: task.name,
@@ -178,7 +187,7 @@ async function snooze(task: TaskExtra) {
   const choice = taskReminderSound()
   await LocalNotifications.schedule({
     notifications: [{
-      ...await soundFields(CHANNEL, choice === 'alarm' ? 'alarm' : choice === 'soft' ? 'soft' : 'default'),
+      ...await soundFields(CHANNEL, choice === 'alarm' || task.alarm ? 'alarm' : choice === 'soft' ? 'soft' : 'default'),
       actionTypeId: ACTIONS,
       body: `Nhắc lại, giờ bắt đầu là ${task.startTime}`,
       extra: task,

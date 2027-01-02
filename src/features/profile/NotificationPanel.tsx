@@ -99,9 +99,10 @@ export function NotificationPanel() {
       <ChoiceField<TaskSound> id="task-reminder-sound" label="Tiếng nhắc công việc" options={taskSounds} value={taskSound} disabled={saving} onChange={(next) => void changeTasks(minutes, next)} />
       <button className="text-button" type="button" disabled={saving} onClick={() => void test(taskSound === 'priority' ? 'alarm' : taskSound)}>Nghe thử</button>
     </div>}
-    {minutes !== null && (allowed
+    {(minutes !== null || next) && (allowed
       ? <p className="next-reminder" role="status">{next ? <>Lời nhắc tới: <strong>{nextTime.format(next.at)}</strong>, {next.name}</> : 'Chưa có việc nào sắp tới cần nhắc.'}</p>
       : <p className="form-message error" role="alert">{BLOCKED}</p>)}
+    <p className="field-help">Muốn một việc kêu như báo thức, hãy mở việc đó và bật <strong>Báo thức</strong> ngay cạnh giờ. Việc đó vẫn kêu dù ở trên bạn chọn Không nhắc.</p>
     <p className="field-help">Nhắc các việc chưa xong trong 7 ngày tới. Việc tạo trên web sẽ được nhắc sau khi bạn mở app.</p>
     <h3>Nhắc viết nhật ký</h3>
     <div className="field"><label htmlFor="journal-reminder">Mỗi ngày</label>

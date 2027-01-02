@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api'
+import { burst, celebrate, haptic } from '../../effects'
 import { Trail } from '../../Logo'
 import { taskApi } from '../tasks/api'
 import { onTasksChanged } from '../tasks/changes'
@@ -65,11 +66,14 @@ function NextTask({ acceptTask, failed, loading, onUnauthorized, tasks }: { acce
   const task = running ?? left.find((item) => item.startTime > time)
   const late = left.filter((item) => item.endTime <= time).length
 
-  async function complete(done: Task) {
+  async function complete(done: Task, button: HTMLElement) {
     setSaving(true)
     setError(undefined)
     try {
+      burst(button)
       acceptTask((await taskApi.setCompletion(done.id, true)).task)
+      if (tasks.length > 1 && left.every((item) => item.id === done.id)) celebrate()
+      else haptic('done')
     } catch (caught: unknown) {
       if (caught instanceof ApiError && caught.status === 401) onUnauthorized()
       else setError(taskErrorMessage(caught))
@@ -85,7 +89,7 @@ function NextTask({ acceptTask, failed, loading, onUnauthorized, tasks }: { acce
       <p>{running ? `Đang diễn ra, còn ${timeUntil(task.endTime, now)}` : `Tiếp theo, sau ${timeUntil(task.startTime, now)}`}</p>
       <h2>{task.name}</h2>
       <p>{task.startTime} đến {task.endTime}{task.group ? ` · ${task.group}` : ''}</p>
-      <button type="button" disabled={saving} onClick={() => void complete(task)}>{saving ? 'Đang lưu…' : 'Xong việc này'}</button>
+      <button type="button" disabled={saving} onClick={(event) => void complete(task, event.currentTarget)}>{saving ? 'Đang lưu…' : 'Xong việc này'}</button>
     </div> : <div>
       <p>{tasks.length === 0 ? 'Một ngày còn trống' : late > 0 ? 'Đã hết giờ dự kiến' : 'Hôm nay trọn vẹn'}</p>
       <h2>{tasks.length === 0 ? 'Bạn muốn làm gì hôm nay?' : late > 0 ? `Còn ${late} việc chưa xong` : 'Bạn đã xong mọi việc'}</h2>

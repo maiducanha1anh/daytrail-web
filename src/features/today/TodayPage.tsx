@@ -69,7 +69,7 @@ export function TodayPage({ onOpenCalendar, onOpenDay, onOpenMemory, onUnauthori
         registerNavigationGuard={registerNavigationGuard}
         showFilters
       />
-      <div className="today-progress"><span>{taskDay.summary.completed}/{taskDay.summary.total} hoàn thành</span><div className="progress-track"><span style={{ width: `${taskDay.summary.completionPercentage}%` }} /></div></div>
+      <div className="today-progress"><span>{taskDay.summary.completed}/{taskDay.summary.total} hoàn thành</span><div className="progress-track"><span style={{ transform: `translateX(${taskDay.summary.completionPercentage - 100}%)` }} /></div></div>
     </section>
 
     <JournalEditor key={date} date={date} onUnauthorized={onUnauthorized} registerNavigationGuard={registerNavigationGuard} /></div>
@@ -82,7 +82,7 @@ export function TodayPage({ onOpenCalendar, onOpenDay, onOpenMemory, onUnauthori
         <div><span>Tổng số</span><strong>{taskDay.summary.total}</strong></div>
         <div><span>Đã hoàn thành</span><strong>{taskDay.summary.completed}</strong></div>
         <div><span>Chưa làm</span><strong>{taskDay.summary.incomplete}</strong></div>
-        <div className="progress-summary"><span>Tiến độ</span><strong>{taskDay.summary.completionPercentage}%</strong><div className="progress-track" aria-label={`${taskDay.summary.completionPercentage}% hoàn thành`}><span style={{ width: `${taskDay.summary.completionPercentage}%` }} /></div></div>
+        <div className="progress-summary"><span>Tiến độ</span><strong>{taskDay.summary.completionPercentage}%</strong><div className="progress-track" aria-label={`${taskDay.summary.completionPercentage}% hoàn thành`}><span style={{ transform: `translateX(${taskDay.summary.completionPercentage - 100}%)` }} /></div></div>
       </div>}
     </section>
     {creating && <TaskFormDialog date={date} onClose={() => setCreating(false)} onSaved={created} onUnauthorized={onUnauthorized} />}

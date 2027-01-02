@@ -4,6 +4,7 @@ import { DateField } from '../../pickers/DateField'
 import { confirmAction } from '../../confirm'
 import { MediaManager, type MediaManagerHandle } from '../media/MediaManager'
 import type { GuardRegistrar } from '../../navigation'
+import { AlarmSwitch } from './AlarmSwitch'
 import { taskApi } from './api'
 import { formatLocalDate, parseLocalDate, todayKey } from './date'
 import { DialogFrame } from './DialogFrame'
@@ -134,6 +135,29 @@ export function TaskDetailDialog({ onClose, onDeleted, onEdit, onMove, onSeriesC
     }
   }
 
+  async function handleAlarm(alarm: boolean) {
+    if (busy || stopping) return
+    const before = currentTask
+    setBusy(true)
+    setError(undefined)
+    setNotice(undefined)
+    setCurrentTask({ ...before, alarm })
+    const controller = new AbortController()
+    controllerRef.current = controller
+    try {
+      const { task: saved } = await taskApi.update(before.id, { alarm }, controller.signal)
+      // A note still being written stays as it is.
+      setCurrentTask(saved)
+      onTaskChanged(saved)
+    } catch (alarmError: unknown) {
+      if (controller.signal.aborted) return
+      setCurrentTask(before)
+      handleFailure(alarmError)
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+
   async function handleCompletion(completed: boolean) {
     if (busy || stopping) return
     setBusy(true)
@@ -258,6 +282,7 @@ export function TaskDetailDialog({ onClose, onDeleted, onEdit, onMove, onSeriesC
       <div><dt>Ưu tiên</dt><dd>{priorityLabel[currentTask.priority]}</dd></div>
       <div><dt>Nhóm</dt><dd>{currentTask.group ?? 'Chưa đặt'}</dd></div>
     </dl>
+    {!currentTask.completed && <AlarmSwitch date={currentTask.date} disabled={busy || stopping} on={currentTask.alarm ?? false} onChange={(alarm) => void handleAlarm(alarm)} startTime={currentTask.startTime} />}
     <div className="task-actions" aria-label="Thao tác với công việc">
       <button type="button" onClick={() => requestAction(onEdit)} disabled={busy || stopping}>{currentTask.recurrence ? 'Sửa lần này' : 'Sửa'}</button>
       <button type="button" onClick={() => requestAction(onMove)} disabled={busy || stopping}>{currentTask.recurrence ? 'Chuyển lần này' : 'Chuyển ngày'}</button>

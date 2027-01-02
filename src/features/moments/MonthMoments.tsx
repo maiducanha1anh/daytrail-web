@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSlideIn } from '../../motion'
 import { ApiError } from '../../api'
 import { useAutoRetry } from '../../useAutoRetry'
 import { PrivateImage } from '../media/PrivateImage'
@@ -36,6 +37,7 @@ export function MonthMoments({ onOpenDay, onUnauthorized, revision }: {
   useAutoRetry(error !== undefined, () => setReload((value) => value + 1))
   const total = covers?.reduce((sum, cover) => sum + cover.imageCount, 0) ?? 0
   const [year, number] = month.split('-').map(Number)
+  useSlideIn(() => document.querySelector('.moment-month > :last-child'), year * 12 + number)
   return <section className="moment-month" aria-labelledby="moment-month-title">
     <div className="calendar-period-nav">
       <button className="icon-button" type="button" onClick={() => setAnchor(moveToMonth(anchor, -1))} aria-label="Tháng trước">‹</button>

@@ -19,5 +19,9 @@ export function MediaView({ alt, className, image, onUnauthorized }: { alt: stri
 
 /** Marks a thumbnail that opens a clip. */
 export function ClipBadge({ image }: { image: MediaAsset }) {
-  return image.videoUrl ? <span className="clip-badge" role="img" aria-label="Video"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></span> : null
+  return image.videoUrl ? <ClipIcon /> : null
+}
+
+export function ClipIcon() {
+  return <span className="clip-badge" role="img" aria-label="Video"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></span>
 }

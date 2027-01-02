@@ -5,6 +5,7 @@ import { DateField } from '../../pickers/DateField'
 import { TimeField } from '../../pickers/TimeField'
 import { addDays, formatLocalDate, parseLocalDate, todayKey } from './date'
 import { DialogFrame } from './DialogFrame'
+import { AlarmSwitch } from './AlarmSwitch'
 import { taskApi } from './api'
 import { taskErrorMessage } from './useTaskDay'
 import type { Task, TaskPlanInput, TaskPriority, TaskRepeat, TaskSeriesInput } from './types'
@@ -62,6 +63,7 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
   const [name, setName] = useState(task?.name ?? '')
   const [startTime, setStartTime] = useState(() => task?.startTime ?? defaultTimes(date).start)
   const [endTime, setEndTime] = useState(() => task?.endTime ?? defaultTimes(date).end)
+  const [alarm, setAlarm] = useState(task?.alarm ?? false)
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal')
   const [group, setGroup] = useState(task?.group ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
@@ -124,6 +126,8 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
     if (Object.keys(errors).length) return
 
     const input: TaskPlanInput = {
+      // Only sent when it says something new.
+      ...(alarm !== (task?.alarm ?? false) ? { alarm } : {}),
       name,
       startTime,
       endTime,
@@ -139,6 +143,7 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
     try {
       if (task) {
         const result = await taskApi.update(task.id, {
+            ...(input.alarm === undefined ? {} : { alarm: input.alarm }),
             name: input.name,
             startTime: input.startTime,
             endTime: input.endTime,
@@ -206,6 +211,7 @@ export function TaskFormDialog({ date, onClose, onSaved, onUnauthorized, task }:
         <TimeField id="task-end" label="Giờ kết thúc" value={endTime} onChange={setEndTime} invalid={Boolean(fieldErrors.endTime)} />
         {fieldErrors.endTime && <span className="field-error">{fieldErrors.endTime}</span>}
       </div>
+      <div className="field-span-2"><AlarmSwitch date={date} disabled={submitting} on={alarm} onChange={setAlarm} startTime={startTime} /></div>
       <div className="field">
         <label htmlFor="task-priority">Mức ưu tiên</label>
         <ChoiceField id="task-priority" label="Mức ưu tiên" options={priorityOptions} value={priority} onChange={setPriority} />

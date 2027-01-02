@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api'
 import { confirmAction } from '../../confirm'
+import { slideIn } from '../../motion'
 import { mediaApi } from '../media/api'
 import { loadImage } from '../media/images'
 import { ClipBadge, MediaView } from '../media/MediaView'
@@ -9,7 +10,10 @@ import type { MediaAsset } from '../media/types'
 import { DialogFrame } from '../tasks/DialogFrame'
 import { formatLocalDate } from '../tasks/date'
 import { momentApi, momentErrorMessage } from './api'
+import { forgetSaved } from './outbox'
 import { momentTime } from './time'
+
+let lastStep = 0
 
 /** Shows one photo of a day. Render it with the image id as key, so each photo starts with its own caption. */
 export function MomentViewer({ date, image, images, isCover, onChanged, onClose, onCoverChosen, onDeleted, onSelect, onUnauthorized }: {
@@ -53,6 +57,7 @@ export function MomentViewer({ date, image, images, isCover, onChanged, onClose,
     if (!await confirmAction('Xóa khoảnh khắc này? Thao tác này không thể hoàn tác.', 'Xóa')) return
     void run('deleting', async () => {
       await mediaApi.delete(owner, image)
+      forgetSaved(image.id)
       onDeleted(image.id)
     }, 'Chưa thể xóa khoảnh khắc. Hãy thử lại.')
   }
@@ -62,10 +67,22 @@ export function MomentViewer({ date, image, images, isCover, onChanged, onClose,
     next()
   }
 
+  // The next photo comes in from its own side. Each photo is a new viewer, so the side is remembered outside it.
+  const stageRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (lastStep !== 0) slideIn(stageRef.current?.firstElementChild, lastStep, 40)
+    lastStep = 0
+  }, [])
+
   const index = images.findIndex((item) => item.id === image.id)
   function move(offset: -1 | 1) {
     const next = images[index + offset]
-    if (next) void leave(() => onSelect(next))
+    if (next) void leave(() => select(next))
+  }
+
+  function select(next: MediaAsset) {
+    lastStep = images.findIndex((item) => item.id === next.id) - index
+    onSelect(next)
   }
 
   const moveRef = useRef(move)
@@ -105,12 +122,12 @@ export function MomentViewer({ date, image, images, isCover, onChanged, onClose,
   const time = momentTime(image.createdAt, date)
   return <DialogFrame labelledBy="moment-viewer-title" onClose={() => void leave(onClose)} wide>
     <div className="dialog-heading"><h2 id="moment-viewer-title">{time ? `Khoảnh khắc lúc ${time}` : 'Khoảnh khắc'}</h2><p>{formatLocalDate(date)}{images.length > 1 && ` · ${index + 1}/${images.length}`}</p></div>
-    <div className="moment-stage" onTouchStart={(event) => { swipeStart.current = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined }} onTouchEnd={(event) => endSwipe(event.changedTouches[0])}>
+    <div ref={stageRef} className="moment-stage" onTouchStart={(event) => { swipeStart.current = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined }} onTouchEnd={(event) => endSwipe(event.changedTouches[0])}>
       <MediaView className="media-full-image" image={image} alt={image.caption || 'Khoảnh khắc'} onUnauthorized={onUnauthorized} />
       {index > 0 && <button className="moment-step previous" type="button" disabled={Boolean(busy)} onClick={() => move(-1)} aria-label="Ảnh trước">‹</button>}
       {index < images.length - 1 && <button className="moment-step next" type="button" disabled={Boolean(busy)} onClick={() => move(1)} aria-label="Ảnh sau">›</button>}
     </div>
-    {images.length > 1 && <div className="day-photo-strip viewer-strip">{images.map((item, position) => <button type="button" key={item.id} ref={item.id === image.id ? currentRef : undefined} className={item.id === image.id ? 'is-cover' : ''} aria-current={item.id === image.id} disabled={Boolean(busy)} onClick={() => { if (item.id !== image.id) void leave(() => onSelect(item)) }} aria-label={`Ảnh ${position + 1}`}>
+    {images.length > 1 && <div className="day-photo-strip viewer-strip">{images.map((item, position) => <button type="button" key={item.id} ref={item.id === image.id ? currentRef : undefined} className={item.id === image.id ? 'is-cover' : ''} aria-current={item.id === image.id} disabled={Boolean(busy)} onClick={() => { if (item.id !== image.id) void leave(() => select(item)) }} aria-label={`Ảnh ${position + 1}`}>
       <PrivateImage path={item.thumbnailUrl} alt="" onUnauthorized={onUnauthorized} showRetry={false} />
       <ClipBadge image={item} />
     </button>)}</div>}

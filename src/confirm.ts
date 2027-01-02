@@ -1,8 +1,10 @@
+import { leaveBehind } from './motion'
+
 /**
  * Asks before a step that loses something. Replaces window.confirm, whose buttons
  * are always in English inside the phone app. Resolves false when dismissed.
  */
-export function confirmAction(message: string, actionLabel: string): Promise<boolean> {
+export function confirmAction(message: string, actionLabel: string, backLabel = 'Quay lại'): Promise<boolean> {
   return new Promise((resolve) => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const backdrop = document.createElement('div')
@@ -20,7 +22,7 @@ export function confirmAction(message: string, actionLabel: string): Promise<boo
     const back = document.createElement('button')
     back.type = 'button'
     back.className = 'secondary-button'
-    back.textContent = 'Quay lại'
+    back.textContent = backLabel
     const proceed = document.createElement('button')
     proceed.type = 'button'
     proceed.className = 'danger-button'
@@ -31,6 +33,7 @@ export function confirmAction(message: string, actionLabel: string): Promise<boo
 
     function finish(confirmed: boolean) {
       window.removeEventListener('keydown', handleKey, true)
+      leaveBehind(backdrop)
       backdrop.remove()
       if (previousFocus?.isConnected) previousFocus.focus()
       resolve(confirmed)

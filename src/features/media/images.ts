@@ -11,6 +11,7 @@ const kindOf = (path: string) => path.includes('variant=thumbnail') ? 'thumbnail
 
 /** The local address of a picture that was already downloaded. */
 export function loadedImage(path: string) {
+  if (path.startsWith('blob:')) return path
   const urls = shown[kindOf(path)]
   const url = urls.get(path)
   if (url) {
@@ -28,6 +29,10 @@ async function download(path: string) {
     image = await mediaApi.file(path)
     if (small) void keepImage(path, image, period)
   }
+  return show(path, image, period)
+}
+
+function show(path: string, image: Blob, period: number) {
   const url = URL.createObjectURL(image)
   if (period !== keptPeriod()) return url
   const urls = shown[kindOf(path)]
@@ -39,6 +44,13 @@ async function download(path: string) {
     URL.revokeObjectURL(oldest[1])
   }
   return url
+}
+
+/** Uses a picture that is already on this device, such as one that was just sent. */
+export function rememberImage(path: string, image: Blob, period: number) {
+  if (period !== keptPeriod() || loadedImage(path)) return
+  show(path, image, period)
+  if (kindOf(path) === 'thumbnail') void keepImage(path, image, period)
 }
 
 export function loadImage(path: string) {
